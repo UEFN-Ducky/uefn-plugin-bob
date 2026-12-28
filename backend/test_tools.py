@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import threading
 import time
@@ -11,8 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend import engine, glb_feed, projects, tools, view
+from backend import engine, glb_feed, live_view, projects, tools, view
 from backend.test_projects import FakeApi
+
+REAL_RUN = glb_feed.Run
 
 MUG = "size = 2\nmug = cyl(size, 3) | shell(0.2)\n"
 PART = {"faces": 96, "watertight": True, "genus": 1, "volume": 0.172, "bbox_min": [0, 0, 0], "bbox_max": [1, 1, 2]}
@@ -84,6 +87,20 @@ def test_build_saves_a_version_shows_it_and_reports_the_parts(api):
     assert cwd == projects.folder(out["project"])
     assert FakeRun.made[0].glbs == [b"made by bob"] and FakeRun.made[0].over
     assert api.said == [("start", "chat1", "Kitchen", []), ("done", "chat1", "Kitchen", ["mug"])]
+
+
+def test_the_view_names_the_cursor_after_the_chat_not_its_id(api, monkeypatch):
+    doc = json.dumps({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": []}], "nodes": []}).encode()
+    doc += b" " * (-len(doc) % 4)
+    glb = b"glTF" + struct.pack("<II", 2, 20 + len(doc)) + struct.pack("<I", len(doc)) + b"JSON" + doc
+    monkeypatch.setattr(glb_feed, "Run", REAL_RUN)
+    tools._show("chat1", {"id": "wheel-1", "name": "Wheel", "script": ""}, glb)
+    base = view.feed_base("chat1")
+    head = json.loads(next((base / "runs").glob("*.json")).read_text(encoding="utf-8"))
+    assert (head["agent"], head["script"], head["done"]) == ("chat1", "Wheel", True)
+    seen = live_view.together([{"chat": "chat1", "name": "Wheels", "base": base}], None, "")
+    live_view._Seen.forget(now=True)
+    assert [a["name"] for a in seen["agents"]] == ["Wheels"]
 
 
 def test_edits_change_the_script_and_the_view_keeps_its_run(api):
