@@ -13,5 +13,6 @@ def register(api: Any) -> None:
 
 
 def unload() -> None:
+    tools.unload()
     view.unload()
     engine.unload()
