@@ -4,8 +4,41 @@
   <meta charset="utf-8">
   <title>Bob</title>
   <script src="../../_kit/ducky.js"></script>
+  <link rel="stylesheet" href="studio.css">
 </head>
-<body>
-  <div class="dk-loading">Looking for Bob</div>
+<body data-live-view="all:builds">
+  <nav class="dk-tabs top" role="tablist" aria-label="Bob" id="tabs" hidden>
+    <button class="dk-tab" role="tab" id="tab-builds" aria-controls="builds-page" data-tab="builds">Builds</button>
+    <button class="dk-tab" role="tab" id="tab-projects" aria-controls="projects-page" data-tab="projects">Projects</button>
+  </nav>
+  <div class="dk-error" id="error" role="alert" hidden></div>
+
+  <section class="dk-empty page" id="setup" aria-live="polite"><div class="dk-loading">Looking for Bob</div></section>
+
+  <div class="dk-layout page" id="builds-page" role="tabpanel" aria-labelledby="tab-builds" hidden>
+    <aside class="dk-sidebar side" aria-label="Builds and files">
+      <div class="dk-sidebar__title">Builds</div>
+      <div id="builds"><div class="dk-loading">Looking for builds</div></div>
+      <div class="dk-sidebar__title">Saved files</div>
+      <div id="files"></div>
+    </aside>
+    <main class="dk-main">
+      <div class="bar">
+        <span class="dot" id="dot"></span>
+        <div class="bar__title"><b id="title">Bob</b><span id="status" role="status"></span></div>
+        <button class="dk-btn dk-btn--danger" id="stop" hidden>Stop this build</button>
+      </div>
+      <div class="stage" id="stage"><div class="stage__note dk-empty" id="note"></div></div>
+    </main>
+    <aside class="dk-sidebar dk-sidebar--right" id="parts-side" aria-label="Parts">
+      <div class="dk-sidebar__title" id="parts-title">Parts</div>
+      <div id="parts"></div>
+    </aside>
+  </div>
+
+  <div class="page" id="projects-page" role="tabpanel" aria-labelledby="tab-projects" hidden></div>
+
+  <script src="viewer.min.js"></script>
+  <script src="studio.js"></script>
 </body>
 </html>

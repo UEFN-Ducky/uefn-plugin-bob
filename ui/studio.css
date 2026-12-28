@@ -1,0 +1,49 @@
+/* The Bob tab. Everything else (cards, buttons, rows, tabs) is Ducky's UI kit. */
+[hidden] { display: none !important; }
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.top { flex: none; padding: 6px 6px 0; }
+.page { flex: 1; min-height: 0; }
+.dk-layout.page { height: auto; }
+#error { flex: none; margin: 6px 6px 0; }
+
+/* First start */
+#setup { gap: 12px; }
+#setup p { max-width: 46ch; margin: 0; }
+.progress { width: min(320px, 80vw); height: 6px; overflow: hidden; border-radius: 999px; background: var(--input-bg); }
+.progress i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width 160ms; }
+.progress.is-open i { width: 30%; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+/* Lists in the side panels */
+.side { width: 250px; }
+.side + .dk-main { display: flex; flex-direction: column; overflow: hidden; }
+.dk-sidebar__title:not(:first-child) { margin-top: 12px; }
+.row .dk-nav-item { min-height: 42px; }
+.row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.row__text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row__text b { color: var(--fg); font-weight: 600; }
+.row__text span { color: var(--muted); font-size: 11px; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.is-live { background: var(--green); animation: live 1.4s ease-in-out infinite; }
+@keyframes live { 50% { opacity: 0.35; } }
+[data-dk-hidden] :is(.dot, .progress i) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dot, .progress i { animation: none !important; } }
+.none { padding: 4px 8px 8px; color: var(--muted); }
+
+/* The 3D view and the line above it */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 6px 8px; }
+.bar__title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.bar__title b { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bar__title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.stage canvas:focus-visible { outline: 2px solid var(--border-focus) !important; outline-offset: -2px; }
+.stage__note { position: absolute; inset: 0; pointer-events: none; }
+#parts-side { width: 200px; }
+#parts .dk-nav-item span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#parts .dk-nav-item span:last-child { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) { #parts-side { display: none; } }
+@media (max-width: 620px) {
+  .dk-layout { flex-direction: column; }
+  .side { width: auto; max-height: 34vh; }
+}
