@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "label": "Bob",
   "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN or Blender.",
-  "min_app_version": "1.2.357",
+  "min_app_version": "1.2.554",
   "default_enabled": false,
   "data_sharing": true,
   "data_local": ["device.", "setup.", "tab."],

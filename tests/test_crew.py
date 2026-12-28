@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1] / "backend"
 
 # chat -> title, the group it sits in, its lead (for a group), is it a group
 CHATS = {

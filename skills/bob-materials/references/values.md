@@ -1,3 +1,7 @@
+---
+description: "Color, roughness, metallic and extras for metals, paint, plastic, concrete, wood and fabric: read when you give a part its material"
+---
+
 # Material values
 
 | Material | color | roughness | metallic | extras |

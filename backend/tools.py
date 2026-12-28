@@ -92,12 +92,14 @@ def register(api: Any) -> None:
         return _with_picture(render(project=project, preview=preview, width=width, height=height, frames=frames,
                                     wait_s=AGENT_WAIT_S))
 
-    for name, node in (("build", _build_node), ("batch", _batch_node), ("render", _render_node)):
-        api.register_pipeline_node(f"bob.{name}", projects._answers(node))  # their pins are in plugin.json
+    # Their pins are in plugin.json.
+    api.register_pipeline_node("bob.build", projects._answers(_build_node))
+    api.register_pipeline_node("bob.batch", projects._answers(_batch_node))
+    api.register_pipeline_node("bob.render", projects._answers(_render_node))
     api.register_panel_rpc("render", render)
-    api.register_panel_rpc("values", projects._answers(values))
-    api.register_panel_rpc("setup", projects._answers(setup))
-    api.register_panel_rpc("cancel_job", projects._answers(cancel_job))
+    # Only for the tab: sliders, its first download, and the Cancel of a row.
+    for name, fn in {"values": values, "setup": setup, "cancel_job": cancel_job}.items():
+        api.register_panel_rpc(name, projects._answers(fn))
 
 
 def unload() -> None:

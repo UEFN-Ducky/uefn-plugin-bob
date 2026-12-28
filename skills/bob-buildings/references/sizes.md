@@ -1,3 +1,7 @@
+---
+description: "Sizes in metres for doors, windows, storeys, stairs, railings and Fortnite tiles: read before you set the numbers of a building"
+---
+
 # Building sizes (metres)
 
 | Piece | Size |

@@ -59,6 +59,11 @@ def test_frontmatter_and_routing() -> None:
         assert f"`{name}`" in skill, f"SKILL.md does not route to {name}"
 
 
+def test_every_reference_says_when_to_read_it() -> None:
+    for path in SKILLS.glob("*/references/*.md"):
+        assert len(_frontmatter(path.read_text(encoding="utf-8")).get("description", "")) >= 40, path
+
+
 def test_first_call_is_live_view() -> None:
     skill = (BOB_SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert "bob_live_view(item=" in skill
@@ -78,6 +83,7 @@ def _manifest() -> dict:
 def test_manifest_settings_and_tools() -> None:
     m = _manifest()
     assert m["id"] == "bob" and m["data_sharing"] is True
+    assert m["min_app_version"] == "1.2.554"  # the first with api.action and DuckyKit.rpc
     sections = {p["id"]: p for s in m["contributes"]["settings.sections"] for p in s["properties"]}
     assert sections["live_button"]["default"] is True and sections["live_auto_open"]["default"] is False
     choice = sections["tool_choice"]

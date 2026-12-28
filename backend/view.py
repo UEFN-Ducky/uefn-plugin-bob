@@ -30,17 +30,13 @@ def register(api: Any) -> None:
     """Registers the ``live_*`` and ``studio*`` panel calls and the tool ``bob_live_view``."""
     _State.root = Path(api.local_dir("live"))
     _State.projects = Path(api.local_dir("projects"))
-    api.register_panel_rpc("live_view", _live_view)
-    api.register_panel_rpc("live_shapes", _live_shapes)
-    api.register_panel_rpc("live_piece", _live_piece)
-    api.register_panel_rpc("live_history", _live_history)
-    api.register_panel_rpc("live_look", _live_look)
-    api.register_panel_rpc("live_runs", _live_runs)
-    api.register_panel_rpc("live_team", _live_team)
-    api.register_panel_rpc("live_source", _live_source)
-    api.register_panel_rpc("studio", _studio)
-    api.register_panel_rpc("studio_stop", _studio_stop)
-    api.register_panel_rpc("studio_show_file", _studio_show_file)
+    # Only for the window: what the 3D view and the tab draw.
+    for name, fn in {
+        "live_view": _live_view, "live_shapes": _live_shapes, "live_piece": _live_piece, "live_history": _live_history,
+        "live_look": _live_look, "live_runs": _live_runs, "live_team": _live_team, "live_source": _live_source,
+        "studio": _studio, "studio_stop": _studio_stop, "studio_show_file": _studio_show_file,
+    }.items():
+        api.register_panel_rpc(name, fn)
     api.tool(name="bob_live_view", intent=r"\b(bob|watch|live view)\b")(bob_live_view)
 
 

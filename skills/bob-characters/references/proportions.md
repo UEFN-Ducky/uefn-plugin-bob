@@ -1,3 +1,7 @@
+---
+description: "Heads tall per style, the joints of the biped skeleton, face, hand and eye heights: read before you model or rig a figure"
+---
+
 # Figure proportions
 
 | Style | Heads tall | Head share of height | Typical height |

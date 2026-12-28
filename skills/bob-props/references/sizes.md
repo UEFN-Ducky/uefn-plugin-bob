@@ -1,3 +1,7 @@
+---
+description: "Sizes in metres for furniture, crates, barrels, lamps and street props: read before you set the numbers of a prop"
+---
+
 # Prop sizes (metres)
 
 Use these for `bbox` checks. A Fortnite character is about 1.8 m tall, so a prop that is wrong by 20 % reads as wrong in game.
