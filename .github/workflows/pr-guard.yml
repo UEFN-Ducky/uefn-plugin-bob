@@ -52,11 +52,13 @@ jobs:
 
           skip_dirs = {".git", "__pycache__", ".pytest_cache", ".ruff_cache", "deploy", "node_modules"}
           skip_suffix = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".zip", ".pyc", ".woff", ".woff2"}
+          # Upstream's test of exactly such a character in a script.
+          skip_files = {"scripts/engine/bench/cases/84_json_control_chars.pipe"}
           hits = []
           for path in Path(".").rglob("*"):
               if not path.is_file() or path.suffix.lower() in skip_suffix:
                   continue
-              if any(part in skip_dirs for part in path.parts):
+              if any(part in skip_dirs for part in path.parts) or path.as_posix() in skip_files:
                   continue
               try:
                   text = path.read_text(encoding="utf-8")
