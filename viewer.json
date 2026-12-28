@@ -1,6 +1,6 @@
 {
   "repo": "https://github.com/UEFN-Ducky/uefn-plugin-blender",
-  "commit": "dbd59fb40422255b6d34fdac012f0ea089e98832",
+  "commit": "fe9c25e489304285a9f13c3b94d040769ec147c0",
   "brand": {
     "id": "bob",
     "label": "Bob",
@@ -16,7 +16,7 @@
     "light": "Light: the scene's own, or one of the studio lights"
   },
   "synced": {
-    "commit": "dbd59fb40422255b6d34fdac012f0ea089e98832",
+    "commit": "fe9c25e489304285a9f13c3b94d040769ec147c0",
     "brand": "0d98db96d846745b0ad978b14467acd2e1453718675aa0839b049f54c14dddc3",
     "files": {
       "scripts/viewer/bar.js": "c6f8c11b9cb7cbb025d77a01c1d732453093b104437e3b7c65796e39cc3a3201",
