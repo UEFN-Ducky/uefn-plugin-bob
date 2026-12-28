@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "label": "Bob",
   "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN or Blender.",
-  "min_app_version": "1.2.554",
+  "min_app_version": "1.2.555",
   "default_enabled": false,
   "data_sharing": true,
   "data_local": ["device.", "setup.", "tab."],
@@ -228,7 +228,7 @@
           "advance": "next"
         },
         {
-          "target": "settings.tab.Bob",
+          "target": "settings.tab.bob",
           "title": "Bob or Blender",
           "body": "Choose here whether agents ask you once per job, or always use Bob, Blender or the best fit. The Watch in 3D button can be turned off here too.",
           "advance": "next"

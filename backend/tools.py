@@ -22,7 +22,6 @@ BATCH = "out/batch"
 MAX_BATCH = 40
 MAX_SIDE = 4096
 MAX_FRAMES = 240
-MAX_SEEN = 3_500_000  # bytes of a picture that goes to the agent as an image
 AGENT_WAIT_S = 90.0  # longer work goes on; the same call again waits for its result
 PANEL_WAIT_S = 20.0
 ROW_AFTER_S = 2.0  # quick work gets no row in the activity list
@@ -82,10 +81,10 @@ def register(api: Any) -> None:
 
     render = projects._answers(_render)
 
-    # A tool and a panel call of their own: only the agent gets the picture as an image.
+    # A tool and a panel call of their own: only the agent's puts the picture into the chat.
     @api.tool(name="bob_render", intent=r"\bbob\b")
-    def bob_render(project: str, preview: bool = True, width: int = 0, height: int = 0, frames: int = 0) -> Any:
-        """Draw a picture of a Bob project and look at it. preview: 400 pixels wide, few samples, seconds. Not preview:
+    def bob_render(project: str, preview: bool = True, width: int = 0, height: int = 0, frames: int = 0) -> dict:
+        """Draw a picture of a Bob project; then look at it with view_image(path). preview: 400 pixels wide, few samples, seconds. Not preview:
         the size and quality in the script's render(), up to 15 minutes; the person sees its progress. width and
         height: another size. frames above 1: an animation as GIF. Still running after 90 seconds? Call it again
         with the same arguments and it waits for the result."""
@@ -286,26 +285,23 @@ def _render(project: str, preview: bool = True, width: int = 0, height: int = 0,
     return _work(f"render-{pid}", f"Bob draws {record['name']}", [version, args], work, wait_s)
 
 
-def _with_picture(out: dict[str, Any]) -> Any:
-    """What the agent gets: the answer, and a still picture as an image beside it."""
+def _with_picture(out: dict[str, Any]) -> dict[str, Any]:
+    """What the agent gets: the answer, with the picture for its card in the chat. Plain data only: the app
+    passes a tool's answer on as JSON, an image object would arrive as its name."""
     path = Path(out.get("path") or "")
     if not out["ok"] or not path.is_file():
         return out
-    if path.suffix != ".png":
-        return {**out, "chat_view": {"title": out["name"], "media": [str(path)]}}
-    raw = path.read_bytes()
-    try:
-        from backend.plugin_api import save_capture_for_agents
-        from mcp.server.fastmcp import Image
+    if path.suffix == ".png":
+        try:
+            from backend.plugin_api import save_capture_for_agents
 
-        saved = save_capture_for_agents(raw, prefix="bob_render")
-        if saved.get("ok"):  # the next render replaces the project's picture, not the one in the chat
-            out = {**out, "path": saved["path"], "media_url": saved.get("media_url")}
-        if len(raw) <= MAX_SEEN:
-            return [json.dumps(out, indent=2), Image(data=raw, format="png")]
-    except Exception as exc:  # the file is there all the same
-        _api.log(f"picture for the agent: {type(exc).__name__}")
-    return out
+            saved = save_capture_for_agents(path.read_bytes(), prefix="bob_render")
+            if saved.get("ok"):  # the next render replaces the project's picture, not the one in the chat
+                out = {**out, "path": saved["path"]}
+        except Exception as exc:  # the file is there all the same
+            _api.log(f"picture for the agent: {type(exc).__name__}")
+        out = {**out, "hint": "Look at it: view_image(path)."}
+    return {**out, "chat_view": {"title": out["name"], "media": [out["path"]]}}
 
 
 # --------------------------------------------------------------------------- many at once

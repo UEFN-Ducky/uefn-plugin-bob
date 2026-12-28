@@ -188,12 +188,9 @@ def test_a_preview_goes_into_the_project_and_to_the_agent(api, monkeypatch, tmp_
     assert api.data.blobs == {f"pictures/{pid}.png": b"made by bob"} and projects.get(pid)["picture"]
     assert not api.held
     monkeypatch.setitem(sys.modules, "backend.plugin_api", SimpleNamespace(
-        save_capture_for_agents=lambda raw, prefix: {"ok": True, "path": "kept.png", "media_url": "u"}))
-    monkeypatch.setitem(sys.modules, "mcp.server.fastmcp", SimpleNamespace(Image=lambda data, format: (data, format)))
-    for name in ("mcp", "mcp.server"):
-        monkeypatch.setitem(sys.modules, name, SimpleNamespace())
-    text, image = api.tools["bob_render"](project="Mug")
-    assert json.loads(text)["path"] == "kept.png" and image == (b"made by bob", "png")
+        save_capture_for_agents=lambda raw, prefix: {"ok": raw == b"made by bob", "path": "kept.png"}))
+    out = json.loads(json.dumps(api.tools["bob_render"](project="Mug")))  # the app passes it on as JSON
+    assert out["path"] == "kept.png" and out["chat_view"]["media"] == ["kept.png"] and "view_image" in out["hint"]
 
 
 def test_a_full_render_a_size_and_an_animation(api):

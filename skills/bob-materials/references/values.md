@@ -1,5 +1,5 @@
 ---
-description: "Color, roughness, metallic and extras for metals, paint, plastic, concrete, wood and fabric: read when you give a part its material"
+description: "Table of numbers for chrome, brushed steel, old iron, gold, rubber, concrete, raw wood and fabric (hex color, roughness, metallic, wear)"
 ---
 
 # Material values

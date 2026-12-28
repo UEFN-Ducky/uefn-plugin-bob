@@ -83,7 +83,8 @@ def _manifest() -> dict:
 def test_manifest_settings_and_tools() -> None:
     m = _manifest()
     assert m["id"] == "bob" and m["data_sharing"] is True
-    assert m["min_app_version"] == "1.2.554"  # the first with api.action and DuckyKit.rpc
+    # 1.2.554 has api.action and DuckyKit.rpc, but does not say which agent calls a tool: all would be one chat.
+    assert m["min_app_version"] == "1.2.555"
     sections = {p["id"]: p for s in m["contributes"]["settings.sections"] for p in s["properties"]}
     assert sections["live_button"]["default"] is True and sections["live_auto_open"]["default"] is False
     choice = sections["tool_choice"]
@@ -112,6 +113,8 @@ def test_manifest_workflows_use_declared_nodes() -> None:
 def test_tour_and_icon() -> None:
     tour = _manifest()["contributes"]["walkthrough"]
     assert tour["auto_start"] == "first_enable" and len(tour["steps"]) >= 3
+    # The app writes a Settings tab's target in small letters.
+    assert {"header.button.studio", "settings.tab.bob"} <= {s["target"] for s in tour["steps"]}
     png = (ROOT / "assets" / "icon.png").read_bytes()
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
     assert int.from_bytes(png[16:20], "big") == 512 and int.from_bytes(png[20:24], "big") == 512
