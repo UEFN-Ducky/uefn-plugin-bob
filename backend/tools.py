@@ -57,7 +57,7 @@ def register(api: Any) -> None:
         materials, scene, anim, rig, sculta, cli, all, or the name of one shape or op (gear, loft, bevel)."""
         return _spec(topic)
 
-    @api.action(name="build", label="Build a model with Bob")
+    @api.action(name="build", label="Build a model with Bob", node=False)
     def build(project: str, script: str = "", edits: list | None = None, item: str = "") -> dict:
         """Build a 3D model from a Bob script and show it to the person live. project: a name makes a new project,
         its name or id again makes the next version. Give the whole script, or edits: [[old, new], ...] on the
@@ -72,7 +72,7 @@ def register(api: Any) -> None:
         last model. Per part: faces, watertight, holes, volume, size, and where it is open."""
         return _inspect(file)
 
-    @api.action(name="batch", label="Build many variants with Bob")
+    @api.action(name="batch", label="Build many variants with Bob", node=False)
     def batch(project: str, scripts: list | None = None, sets: list | None = None) -> dict:
         """Build up to 40 models in one run, to compare sizes or ideas. sets: values for names of the script, one
         model each: [{"width": 1.2}, {"width": 1.6, "legs": 6}]. scripts: other scripts than the project's own,
@@ -92,6 +92,8 @@ def register(api: Any) -> None:
         return _with_picture(render(project=project, preview=preview, width=width, height=height, frames=frames,
                                     wait_s=AGENT_WAIT_S))
 
+    for name, node in (("build", _build_node), ("batch", _batch_node), ("render", _render_node)):
+        api.register_pipeline_node(f"bob.{name}", projects._answers(node))  # their pins are in plugin.json
     api.register_panel_rpc("render", render)
     api.register_panel_rpc("values", projects._answers(values))
     api.register_panel_rpc("setup", projects._answers(setup))
@@ -390,6 +392,57 @@ def _literal(value: Any) -> str:
         flat = len(value) > 1 and not any(isinstance(v, (list, tuple)) for v in value)
         return f"({row})" if flat else f"[{row}]"
     raise ValueError(f"Bob has no value for {value!r}.")
+
+
+# --------------------------------------------------------------------------- workflow nodes
+
+
+def _pins(ctx: dict[str, Any]) -> Callable[[str], Any]:
+    """What came into a pin, else the node's setting, else ""."""
+    rows = [ctx.get("inputs") or {}, ctx.get("config") or {}]
+    return lambda name: next((r[name] for r in rows if r.get(name) not in (None, "")), "")
+
+
+def _build_node(ctx: dict[str, Any]) -> dict[str, Any]:
+    pin = _pins(ctx)
+    fenced = re.search(r"```\w*\n(.*?)```", str(pin("script")), re.DOTALL)  # agents like to wrap code
+    script = fenced[1] if fenced else str(pin("script"))
+    if not script.strip():
+        raise ValueError("The node got no script.")
+    name = str(pin("project") or pin("item") or time.strftime("Model %Y-%m-%d %H.%M.%S"))
+    out = _build(name, script, None, str(pin("item")))
+    if not out["ok"]:
+        where = f"Line {out['error']['line']}: " if out["error"]["line"] else ""
+        return {**out, "error": where + out["error"]["text"]}
+    return {**out, "text": "\n".join([*map(_in_words, out["parts"]), *out["warnings"]])}
+
+
+def _batch_node(ctx: dict[str, Any]) -> dict[str, Any]:
+    pin = _pins(ctx)
+    scripts, sets = (json.loads(v) if isinstance(v, str) and v else v or None for v in (pin("scripts"), pin("sets")))
+    out = _batch(str(pin("project")), scripts, sets, engine.RENDER_S + 60)
+    if "models" not in out:
+        return out
+    lines = [f"{m.get('set') or m['name']}: " + ("built" if m["ok"] else m["error"]["text"]) for m in out["models"]]
+    return {**out, "results": out["models"], "text": "\n".join([f"{out['good']} built, {out['failed']} failed", *lines])}
+
+
+def _render_node(ctx: dict[str, Any]) -> dict[str, Any]:
+    pin = _pins(ctx)
+    preview = str(pin("preview")).lower() in ("true", "1", "yes", "on")
+    # Two renders draw at a time, so this one may wait for others before its own 15 minutes.
+    out = _render(str(pin("project")), preview, int(float(pin("width") or 0)), int(float(pin("height") or 0)),
+                  wait_s=4 * engine.RENDER_S)
+    if not out.get("path"):
+        return out
+    return {**out, "image": {"kind": "image", "path": out["path"], "name": Path(out["path"]).name},
+            "text": f"Picture of {out['name']}, version {out['version']}"}
+
+
+def _in_words(part: dict[str, Any]) -> str:
+    holes = part["holes"]
+    return (f"{part['name']}: {'watertight' if part['watertight'] else 'NOT watertight'}, "
+            f"{holes} {'hole' if holes == 1 else 'holes'}, volume {part['volume']}")
 
 
 # --------------------------------------------------------------------------- long work

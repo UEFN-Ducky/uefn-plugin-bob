@@ -319,6 +319,27 @@ def test_setup_downloads_once_and_tells_why_not(api, monkeypatch):
     assert api.rpc["setup"]() == {"ok": False, "error": "Bob isn't available for Linux on ARM"}
 
 
+def test_the_workflow_nodes_fill_their_pins(api):
+    nodes = json.loads((Path(tools.__file__).parent.parent / "plugin.json").read_text(encoding="utf-8"))["contributes"]["automations"]["nodes"]
+    pins = {n["id"]: {p["id"] for p in n["outputs"]} for n in nodes}
+
+    def run(name, **inputs):
+        # The host calls a node as fn(ctx).
+        out = api.nodes[name]({"inputs": inputs, "config": {"preview": "true"}})
+        assert not out["ok"] or pins[name] <= set(out)
+        return out
+
+    built = run("bob.build", script=f"Here it is:\n```bob\n{MUG}```\n")
+    assert built["text"] == "mug: watertight, 1 hole, volume 0.172" and projects.get(built["project"])["script"] == MUG
+    drawn = run("bob.render", project=built["project"], width="320")
+    assert drawn["image"] == {"kind": "image", "path": drawn["path"], "name": "render.png"} and "--preview" in api.bob.calls[-1][0]
+    many = run("bob.batch", project=built["project"], sets='["size=3"]')
+    assert many["results"][0]["set"] == "size=3" and many["text"].startswith("1 built, 0 failed")
+    assert "no script" in run("bob.build")["error"] and run("bob.batch", project="Mug", sets="[")["ok"] is False
+    api.bob.answer = {"ok": False, "error": "line 2 col 7: unknown name"}
+    assert run("bob.build", script=MUG, project="Mug")["error"] == "Line 2: unknown name"
+
+
 def test_values_are_the_top_level_numbers(api):
     script = "size = 2\nr=0.5 # radius\n_n = -3\nmug = cyl(size, 3)\n  | cut(box(1))\nsize = 9\ne = 1e-3\ntwo = 1; b = 2\n w = 4\ns = .5\n"
     pid = projects.save_script("Mug", script)["id"]

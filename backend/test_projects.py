@@ -66,7 +66,7 @@ class FakeApi:
         self.changeset = SimpleNamespace(record=lambda **row: self.ledger.append(row))
         self.search = SimpleNamespace(upsert=lambda rid, title, text, meta=None: self.index.__setitem__(rid, (title, text)),
                                       delete=lambda rid: self.index.pop(rid, None))
-        self.held = []
+        self.held, self.nodes = [], {}
 
     def local_dir(self, name=""):
         path = self.root / name
@@ -93,6 +93,9 @@ class FakeApi:
 
     def register_panel_rpc(self, name, fn):
         self.rpc[name] = fn
+
+    def register_pipeline_node(self, name, fn):
+        self.nodes[name] = fn
 
     def keep_alive(self, reason):
         self.held.append(reason)

@@ -276,9 +276,9 @@ def _undelete(project: str) -> dict[str, Any]:
 def _answers(fn: Any) -> Any:
     """A panel call that answers expected problems instead of raising (``api.action`` does it by itself)."""
 
-    def run(**params: Any) -> Any:
+    def run(*args: Any, **params: Any) -> Any:
         try:
-            return fn(**params)
+            return fn(*args, **params)
         except (ValueError, PermissionError, OSError, RuntimeError) as exc:
             return {"ok": False, "error": str(exc) or type(exc).__name__}
 
