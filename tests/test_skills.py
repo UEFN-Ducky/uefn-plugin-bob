@@ -86,8 +86,8 @@ def test_manifest_settings_and_tools() -> None:
     tools = m["contributes"]["agent.tools"]
     named = {f"bob_{t}" for t in TOOLS} | {"bob_live_view"}
     assert set(tools["plan_tools"]) <= named and set(tools["destructive_tools"]) <= named
-    assert "bob_project_delete" in tools["destructive_tools"]
-    assert m["data_locks"] and m["data_local"]
+    assert tools["destructive_tools"] == ["bob_project_delete"]  # restore adds a version, it deletes nothing
+    assert m["data_locks"]["pictures/"] == "none" and m["data_locks"]["files/"] == "none" and m["data_local"]
 
 
 def test_manifest_workflows_use_declared_nodes() -> None:

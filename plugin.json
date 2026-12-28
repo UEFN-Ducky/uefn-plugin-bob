@@ -8,14 +8,14 @@
   "default_enabled": false,
   "data_sharing": true,
   "data_local": ["device.", "setup.", "tab."],
-  "data_locks": {"project.": "auto", "pictures/": "none"},
+  "data_locks": {"project.": "auto", "pictures/": "none", "files/": "none"},
   "secret_keys": [],
   "contributes": {
     "agent.tools": {
       "category": "bob",
       "intent_pattern": "\\b(bob|3d\\s*model|mesh|glb|stl|3mf|render|cad|3d\\s*print)\\b",
       "plan_tools": ["bob_live_view", "bob_status", "bob_spec", "bob_inspect", "bob_projects", "bob_project"],
-      "destructive_tools": ["bob_project_delete", "bob_project_restore"]
+      "destructive_tools": ["bob_project_delete"]
     },
     "ui.panels": [
       {"id": "studio", "title": "Bob", "icon": "assets/icon.png", "entry": "ui/index.html"}

@@ -14,7 +14,7 @@ Bob builds in milliseconds, so one agent is often fastest. Use a team only when 
 2. **One agent per part or per group of parts**, each in its own project (`<item>_wheels`, `<item>_body`). Never two agents in one script: a build replaces the script.
 3. **Every agent passes the same `item`** to `bob_live_view` and `bob_build`. The person then sees all parts in one view, each agent with a named cursor.
 4. Parts have unique names across the team (`wheel_fl` is only made by the wheels agent).
-5. Projects are shared with the team: any agent can read another's with `bob_project(project)` and see its script.
+5. Projects are shared with the team: any agent can read another's with `bob_project(project)` and see its script. Files in the project folder that the script loads are shared too.
 
 ## Join
 
