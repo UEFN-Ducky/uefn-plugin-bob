@@ -98,6 +98,59 @@ pub fn text(b: Vec<u8>) -> std::io::Result<String> {
     s.ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "stream did not contain valid UTF-8"))
 }
 
+/// Whether `--root` was given.
+static LOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Takes `--root DIR` out of the arguments: a script then reads only files in the current folder, which has to be DIR
+/// or in it, and below. What the command line itself names to write is not checked.
+pub fn root(args: &mut Vec<String>) -> Result<(), String> {
+    while let Some(i) = args.iter().position(|a| a == "--root") {
+        args.remove(i);
+        if i >= args.len() {
+            return Err("--root needs a value".to_owned());
+        }
+        let dir = args.remove(i);
+        let full = |p: &str| std::fs::canonicalize(p).map_err(|e| format!("--root {dir}: {e}"));
+        if !full(".")?.starts_with(full(&dir)?) {
+            return Err(format!("--root {dir}: the current folder is not in it"));
+        }
+        LOCKED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+/// With `--root`, refuses a path that could lead out of the current folder. Decided by its text first, as only asking
+/// for `//server/share` makes Windows call that server; the rules are the same on every system.
+pub fn inside(path: &str) -> Result<(), String> {
+    if !LOCKED.load(std::sync::atomic::Ordering::Relaxed) {
+        return Ok(());
+    }
+    // Windows drops dots and spaces at the end of a name, so those are refused along with `..`.
+    let odd = |c: &str| c != "." && c.ends_with(['.', ' ']) || device(c);
+    if path.starts_with(['/', '\\']) || path.contains([':', '\0']) || path.split(['/', '\\']).any(odd) {
+        return Err(format!("{path} is outside the project folder"));
+    }
+    // Step by step, as a link can lead to another link. None is followed: where it leads could be a server.
+    let mut at = std::path::PathBuf::new();
+    for c in path.split(['/', '\\']) {
+        at.push(c);
+        match std::fs::symlink_metadata(&at) {
+            Ok(m) if m.file_type().is_symlink() => return Err(format!("{path} is outside the project folder: {} is a link", at.display())),
+            Ok(_) => {}
+            // Not there: the error comes from reading it.
+            Err(_) => break,
+        }
+    }
+    Ok(())
+}
+
+/// Whether Windows takes the name for a device, as it does in any folder and with any ending.
+fn device(name: &str) -> bool {
+    let name = name.split('.').next().unwrap_or("").trim_end().to_uppercase();
+    let port = |p: &str| name.strip_prefix(p).is_some_and(|n| n.chars().count() == 1 && n.contains(|c: char| c.is_ascii_digit() || "¹²³".contains(c)));
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&&name[..]) || port("COM") || port("LPT")
+}
+
 #[cfg(not(windows))]
 mod system {
     pub fn cores() -> usize {

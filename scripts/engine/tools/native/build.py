@@ -80,7 +80,20 @@ def host(work):
         Ok(n) => n.get(),
         Err(_) => 4,
     }""", "crate::host::cores()"))
+    root(work)
     edit(work / "render.rs", ("spawn_scoped(scope, move || f())", "spawn_scoped(scope, move || {\n                crate::host::place();\n                f()\n            })"))
+
+
+def root(work):
+    """UEFN Ducky's `--root DIR`: whatever a script reads is checked by host.rs before anything touches its path."""
+    edit(work / "cli.rs",
+         ("match real_main(&args) {", "match crate::host::root(&mut args).map_err(fail).and_then(|()| real_main(&args)) {"),
+         ("    let mut im = Img::default();\n    let key = path_key(path, true);",
+          "    crate::host::inside(path).map_err(fail)?;\n    let mut im = Img::default();\n    let key = path_key(path, true);"),
+         ("    let k = kind(&path, READS);\n    if k > 99 {",
+          "    crate::host::inside(&path).map_err(fail)?;\n    let k = kind(&path, READS);\n    if k > 99 {"),
+         ('match read_bytes("reading ", &p) {',
+          'match crate::host::inside(&p).map_err(fail).and_then(|()| read_bytes("reading ", &p)) {'))
 
 
 def words(work):
