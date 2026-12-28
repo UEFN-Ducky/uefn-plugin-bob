@@ -27,7 +27,7 @@ REFERENCES = [
     "language", "parts", "materials", "scenes", "lighting_camera", "rigs_animation", "batch",
     "live_view", "teams", "uefn_export", "printing", "fixing_errors",
 ]
-BLENDER_SKILL = ROOT.parent / "uefn-plugin-blender" / "skills" / "blender" / "SKILL.md"
+BLENDER_SKILL = Path(os.environ.get("BLENDER_REPO") or ROOT.parent / "uefn-plugin-blender") / "skills" / "blender" / "SKILL.md"
 TABLE = re.compile(r"<!-- tool-choice:start -->\n(.*?)\n<!-- tool-choice:end -->", re.S)
 PIPE = re.compile(r"^```pipe[ \t]*\n(.*?)^```[ \t]*$", re.S | re.M)
 
