@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import crew, engine, history, live_view, studio
+from . import crew, engine, history, live_view, projects, studio
 
 log = logging.getLogger("uefn.plugin.bob")
 PLUGIN_ID = "bob"
@@ -84,6 +84,8 @@ def announce(phase: str, *, chat: str, summary: str = "", parts: list[str] | Non
             studio.begin(feed_base(chat), cancel)
         elif phase in ("done", "error"):
             studio.end(feed_base(chat))
+        if phase == "done":
+            _file_under_item(folder, chat, item)
         from backend.plugin_api import push_ui_event
 
         push_ui_event({
@@ -104,6 +106,24 @@ def announce(phase: str, *, chat: str, summary: str = "", parts: list[str] | Non
         })
     except Exception:  # the view is a bonus; it never fails a tool
         log.debug("bob activity push failed", exc_info=True)
+
+
+def _file_under_item(folder: str, chat: str, item: str) -> None:
+    """The project just built is part of its item: the scene shows a chat's projects of one item together,
+    and the last one alone when it has none. A run is named after its project (``tools._show``)."""
+    base = feed_base(chat)
+    run = live_view.newest_run(base)
+    if run is None:
+        return
+    name = live_view.brief(run[0])["script"]
+    if not item:
+        try:
+            item = str(projects.get(name)["item"] or "")
+        except Exception:  # deleted meanwhile, or two of that name
+            item = ""
+        if item:
+            crew.set_item(folder, chat, item)
+    live_view.set_label(base, name, item or crew.item_of(folder, chat) or name)
 
 
 def unload() -> None:

@@ -144,6 +144,7 @@ def runs(root: Path, now: float | None = None) -> list[dict[str, Any]]:
             if not found:
                 continue
             head = live_view.brief(found[0])
+            head = {**head, "parts": sum(live_view.brief(r[0])["parts"] for r in live_view.side_by_side(base))}
         except (OSError, ValueError):  # being replaced this instant: the next look has it
             continue
         number = found[0].stem.rpartition("-")[2]
