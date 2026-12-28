@@ -3,6 +3,8 @@
 
     python scripts/engine_sync.py update --out DIR [--reviewed COMMIT]
     python scripts/engine_sync.py body REPORT       the text of the pull request
+    python scripts/engine_sync.py programs FOLDER --version V --release URL --out FILE [--root-option]
+                                                    engine.json for the five built programs in FOLDER
 
 ``update`` takes upstream's changes since the commit in ``scripts/engine/upstream.json``, only for the
 paths named there, and applies them with a three-way merge. Then the gate compares before and after.
@@ -14,6 +16,7 @@ A conflict or a blocked line leaves ``scripts/engine`` as it was and ends with e
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -30,6 +33,13 @@ ROOT = Path(__file__).resolve().parents[1]
 ENGINE = "scripts/engine"
 VERSION = re.compile(r'^const VERSION: &str = "([^"]+)";', re.M)
 SHOWN = 60
+PROGRAMS = {  # the platform's name in backend/engine.json, and the file that tools/native/build.py makes
+    "windows-x64": "bob-windows-x86_64.exe",
+    "windows-noavx": "bob-windows-x86_64-noavx.exe",
+    "linux-x64": "bob-linux-x86_64-noavx",
+    "macos-arm64": "bob-macos-arm64",
+    "macos-x64": "bob-macos-x86_64",
+}
 
 
 def git(root: Path, *args: str, check: bool = True, data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
@@ -159,6 +169,17 @@ def body(report: dict[str, Any]) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def programs(folder: Path, version: str, release: str, root_option: bool) -> str:
+    """The text of ``backend/engine.json``. A missing program is an error, never a gap."""
+    rows = []
+    for key, name in PROGRAMS.items():
+        data = (folder / name).read_bytes()
+        entry = {"file": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        rows.append(f"    {json.dumps(key)}: {json.dumps(entry)}")
+    head = {"version": version, "release": release.rstrip("/") + "/", "root_option": root_option}
+    return "{\n" + "".join(f"  {json.dumps(k)}: {json.dumps(v)},\n" for k, v in head.items()) + '  "programs": {\n' + ",\n".join(rows) + "\n  }\n}\n"
+
+
 def main(args: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -167,7 +188,17 @@ def main(args: list[str]) -> int:
     one.add_argument("--reviewed", default="")
     two = commands.add_parser("body")
     two.add_argument("report", type=Path)
+    three = commands.add_parser("programs")
+    three.add_argument("folder", type=Path)
+    three.add_argument("--version", required=True)
+    three.add_argument("--release", required=True)
+    three.add_argument("--out", type=Path, required=True)
+    three.add_argument("--root-option", action="store_true")
     chosen = parser.parse_args(args)
+    if chosen.command == "programs":
+        made = programs(chosen.folder, chosen.version, chosen.release, chosen.root_option)
+        chosen.out.write_text(made, encoding="utf-8", newline="\n")
+        return 0
     if chosen.command == "body":
         print(body(json.loads(chosen.report.read_text(encoding="utf-8"))), end="")
         return 0

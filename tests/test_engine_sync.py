@@ -123,6 +123,21 @@ def test_rewritten_history_is_blocked(repos: tuple[Path, Path]) -> None:
     assert not report["ok"] and "rewrote its history" in report["findings"][0]
 
 
+def test_programs_file_has_the_shape_the_plugin_reads(tmp_path: Path) -> None:
+    now = json.loads((ROOT / "backend" / "engine.json").read_text(encoding="utf-8"))
+    assert {k: v["file"] for k, v in now["programs"].items()} == sync.PROGRAMS
+    for name in sync.PROGRAMS.values():
+        (tmp_path / name).write_bytes(b"abc")
+    made = json.loads(sync.programs(tmp_path, "1.3.3", "https://example.com/engine-1.3.3-d1", True))
+    assert made.keys() == now.keys()
+    assert made["release"] == "https://example.com/engine-1.3.3-d1/" and made["root_option"] is True
+    assert made["programs"]["linux-x64"] == {
+        "file": "bob-linux-x86_64-noavx", "size": 3, "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}
+    (tmp_path / "bob-macos-arm64").unlink()
+    with pytest.raises(FileNotFoundError):
+        sync.programs(tmp_path, "1.3.3", "https://example.com", True)
+
+
 def test_own_changes_are_never_lost(repos: tuple[Path, Path]) -> None:
     path = repos[1] / "scripts/engine/src/cli.rt"
     path.write_text("mine", encoding="utf-8")

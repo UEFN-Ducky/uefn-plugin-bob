@@ -1,0 +1,240 @@
+# Builds our Bob from scripts/engine for five systems, checks that all give the same results and can do nothing
+# they should not, publishes them as release engine-<version>-d<n> and writes backend/engine.json.
+# All five or none: the release is made only after every program has passed.
+name: engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/engine/src/**"
+      - "scripts/engine/heap/**"
+      - "scripts/engine/kernel/**"
+      - "scripts/engine/tools/**"
+  workflow_dispatch:
+
+concurrency:
+  group: engine
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  RUSTUP_TOOLCHAIN: 1.97.0
+  PYTHONUTF8: 1
+
+jobs:
+  # Linux comes first: its results are what the others have to give. The programs for Windows are made here too.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      root: ${{ steps.root.outputs.root }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rust-src --no-self-update --target x86_64-pc-windows-gnu --target x86_64-unknown-linux-musl
+      - run: command -v llvm-dlltool || { sudo apt-get update -qq && sudo apt-get install -y -qq llvm; }
+      - name: Build
+        working-directory: scripts/engine
+        run: |
+          python3 tools/native/build.py linux-noavx
+          python3 tools/native/build.py windows
+          python3 tools/native/build.py windows-noavx
+      - name: What the programs can do
+        working-directory: scripts/engine/target
+        run: python3 ../../engine_gate.py program bob-linux-x86_64-noavx bob-windows-x86_64.exe bob-windows-x86_64-noavx.exe
+      - name: Version
+        id: version
+        working-directory: scripts/engine
+        run: |
+          version=$(sed -n 's/^const VERSION: &str = "\([0-9][0-9.]*\)";$/\1/p' src/cli.rt)
+          [ -n "$version" ]
+          [ "$(target/bob-linux-x86_64-noavx version | awk 'NR == 1 {print $2}')" = "$version" ]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Is there --root, and does it hold
+        id: root
+        run: |
+          bob="$PWD/scripts/engine/target/bob-linux-x86_64-noavx"
+          mkdir -p "$RUNNER_TEMP/room/in" && cd "$RUNNER_TEMP/room/in"
+          echo 'a = box(1, 1, 1)' > a.pipe
+          "$bob" eval --out ../outside.obj a.pipe
+          cp ../outside.obj inside.obj
+          echo 'b = load("../outside.obj")' > outside.pipe
+          echo 'b = load("inside.obj")' > inside.pipe
+          "$bob" eval outside.pipe
+          if ! "$bob" eval --root . a.pipe; then
+            echo "This Bob has no --root."
+            echo "root=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          "$bob" eval --root . inside.pipe
+          if "$bob" eval --root . outside.pipe; then
+            echo "::error::--root let a script read a file outside of its folder."
+            exit 1
+          fi
+          echo "root=true" >> "$GITHUB_OUTPUT"
+      - name: Results on Linux
+        working-directory: scripts/engine
+        run: BOB=target/bob-linux-x86_64-noavx python3 tools/native/compare.py make target/same.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference
+          path: scripts/engine/target/same.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: scripts/engine/target/bob-windows-*.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-linux
+          path: scripts/engine/target/bob-linux-x86_64-noavx
+
+  windows:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [bob-windows-x86_64, bob-windows-x86_64-noavx]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: scripts/engine
+    env:
+      BOB: target/${{ matrix.file }}.exe
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reference
+          path: scripts/engine/target
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: scripts/engine/target
+      - run: $BOB version
+      - name: Same results as on Linux
+        run: python tools/native/compare.py check target/same.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-${{ matrix.file }}
+          path: scripts/engine/target/${{ matrix.file }}.exe
+
+  macos:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, name: macos, file: bob-macos-arm64, target: aarch64-apple-darwin }
+          - { runner: macos-15-intel, name: macos-intel, file: bob-macos-x86_64, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: scripts/engine
+    env:
+      BOB: target/${{ matrix.file }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reference
+          path: scripts/engine/target
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rust-src --no-self-update --target ${{ matrix.target }}
+      - run: python3 tools/native/build.py ${{ matrix.name }}
+      - run: codesign --verify --verbose "$BOB" && "$BOB" version
+      - name: What the program can do
+        run: python3 ../engine_gate.py program "$BOB"
+      - name: Same results as on Linux
+        run: python3 tools/native/compare.py check target/same.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-${{ matrix.name }}
+          path: scripts/engine/target/${{ matrix.file }}
+
+  release:
+    needs: [linux, windows, macos]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.linux.outputs.version }}
+      ROOT_OPTION: ${{ needs.linux.outputs.root }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tested-*
+          path: ${{ runner.temp }}/programs
+          merge-multiple: true
+      - name: Five programs, looked through once more
+        run: |
+          set -euo pipefail
+          [ "$(find "$RUNNER_TEMP/programs" -type f | wc -l)" = 5 ]
+          python3 scripts/engine_gate.py program "$RUNNER_TEMP"/programs/*
+      - name: Tag and engine.json
+        run: |
+          set -euo pipefail
+          last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/engine-$VERSION-d" --jq '.[].ref' | sed 's/.*-d//' | sort -n | tail -n 1)
+          tag="engine-$VERSION-d$(( ${last:-0} + 1 ))"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          option=()
+          if [ "$ROOT_OPTION" = true ]; then option=(--root-option); fi
+          python3 scripts/engine_sync.py programs "$RUNNER_TEMP/programs" --version "$VERSION" \
+            --release "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/" --out "$RUNNER_TEMP/engine.json" "${option[@]}"
+          cat "$RUNNER_TEMP/engine.json"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/programs/*
+      - name: Release
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/programs" && sha256sum -- * > ../SHA256SUMS)
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Bob $VERSION, built from \`scripts/engine\` at $GITHUB_SHA. The plugin downloads these programs by itself.
+
+          Bob is made by its authors at https://github.com/Bndrwe/bob (MIT). This build has our changes and is not theirs.
+          To check a file: \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`
+          EOF
+          gh release create "$TAG" "$RUNNER_TEMP"/programs/* "$RUNNER_TEMP/SHA256SUMS" --target "$GITHUB_SHA" --title "Bob $VERSION (${TAG##*-})" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Point the plugin at the release
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for _ in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git checkout --quiet --detach origin/main
+            cp "$RUNNER_TEMP/engine.json" backend/engine.json
+            git add backend/engine.json
+            git commit --quiet --message "Use the programs of $TAG"
+            if git push origin HEAD:main; then
+              echo "Released $TAG and wrote backend/engine.json" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::$TAG is released, but backend/engine.json could not be pushed."
+          exit 1
