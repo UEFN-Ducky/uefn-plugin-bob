@@ -123,7 +123,7 @@ AGENT_TEXT = _any(
 
 URL = re.compile(r"\b(?:https?|ftp|wss?|file|data)://[^\s\"'`<>()\[\]{}\\]+", re.I)
 HEX = re.compile(r"\b[0-9a-fA-F]{40,128}\b")
-HASH_LINE = re.compile(r"hashlib|sha\d{3}|checksum|digest|MINGW\b|urlopen|urlretrieve|\bgot\b", re.I)
+HASH_LINE = re.compile(r"(?i:hashlib|sha\d{3}|checksum|digest|urlopen|urlretrieve)|\bMINGW\b|\bgot\b")
 # Fillers that look like nothing, and selectors that can carry hidden text.
 INVISIBLE = {0x115F, 0x1160, 0x3164, 0xFFA0, 0x034F, *range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)}
 # Files that tools load by their name alone.

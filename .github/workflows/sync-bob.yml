@@ -1,0 +1,192 @@
+# Looks for a newer Bob every day and offers it as ONE pull request. It never merges.
+#
+#   prepare  takes upstream's changes, merges them with our edits, runs the gate. Runs nothing of upstream's.
+#   build    runs upstream's code, with a token that can only read.
+#   windows  the same for the Windows program.
+#   offer    the only job that may write. It takes the patch of `prepare`, by its checksum, never files of `build`.
+name: sync-bob
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      reviewed:
+        description: "Upstream commit (40 characters) whose blocked lines you have read and accept"
+        type: string
+        default: ""
+
+concurrency:
+  group: sync-bob
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  RUSTUP_TOOLCHAIN: 1.97.0
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      patch: ${{ steps.update.outputs.patch }}
+      report: ${{ steps.update.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Merge upstream's changes and run the gate
+        id: update
+        env:
+          REVIEWED: ${{ inputs.reviewed }}
+        run: |
+          code=0
+          python3 scripts/engine_sync.py update --out "$RUNNER_TEMP/update" --reviewed "$REVIEWED" || code=$?
+          cd "$RUNNER_TEMP/update"
+          python3 "$GITHUB_WORKSPACE/scripts/engine_sync.py" body report.json >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != 0 ]; then
+            echo "::error::$(jq -r '.title + " " + (.conflicts + [.findings[] | select(startswith("BLOCKED"))] | .[:5] | join("; "))' report.json)"
+            exit "$code"
+          fi
+          {
+            echo "changed=$(jq -r .changed report.json)"
+            echo "patch=$(sha256sum update.patch | cut -d' ' -f1)"
+            echo "report=$(sha256sum report.json | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.update.outputs.changed == 'true'
+        with:
+          name: update
+          path: ${{ runner.temp }}/update
+          retention-days: 14
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update
+          path: ${{ runner.temp }}/update
+      - run: git apply --index --whitespace=nowarn "$RUNNER_TEMP/update/update.patch"
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rust-src --no-self-update --target x86_64-pc-windows-gnu --target x86_64-unknown-linux-musl
+      - run: command -v llvm-dlltool || { sudo apt-get update -qq && sudo apt-get install -y -qq llvm; }
+      - name: Build
+        working-directory: scripts/engine
+        run: |
+          python3 tools/native/build.py linux-noavx
+          python3 tools/native/build.py windows
+      - name: What the programs can do
+        run: python3 scripts/engine_gate.py program scripts/engine/target/bob-linux-x86_64-noavx scripts/engine/target/bob-windows-x86_64.exe
+      - name: Results on Linux
+        working-directory: scripts/engine
+        run: BOB=target/bob-linux-x86_64-noavx python3 tools/native/compare.py make target/same.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs
+          path: |
+            scripts/engine/target/bob-windows-x86_64.exe
+            scripts/engine/target/same.json
+          retention-days: 14
+
+  windows:
+    needs: [prepare, build]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: 1
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update
+          path: update
+      - run: git apply --index --whitespace=nowarn update/update.patch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: programs
+          path: scripts/engine/target
+      - name: Same results as on Linux
+        working-directory: scripts/engine
+        run: BOB=target/bob-windows-x86_64.exe python tools/native/compare.py check target/same.json
+
+  offer:
+    needs: [prepare, build, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write # to start the checks: a pull request of this token starts none
+    env:
+      BRANCH: bob-update
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update
+          path: ${{ runner.temp }}/update
+      - name: Commit the patch on its branch
+        env:
+          PATCH: ${{ needs.prepare.outputs.patch }}
+          REPORT: ${{ needs.prepare.outputs.report }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/update"
+          printf '%s  update.patch\n%s  report.json\n' "$PATCH" "$REPORT" | sha256sum --check --strict
+          cd "$GITHUB_WORKSPACE"
+          git apply --index --whitespace=nowarn "$RUNNER_TEMP/update/update.patch"
+          if git diff --cached --name-only | grep -v '^scripts/engine/'; then
+            echo "::error::The patch reaches outside of scripts/engine."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "$(jq -r .title "$RUNNER_TEMP/update/report.json")"
+          if git fetch --quiet --depth=1 origin "$BRANCH" && git diff --quiet HEAD FETCH_HEAD; then
+            echo "The branch has this already."
+          else
+            git push --force origin "HEAD:refs/heads/$BRANCH"
+          fi
+      - name: Open or update the pull request
+        run: |
+          set -euo pipefail
+          title=$(jq -r .title "$RUNNER_TEMP/update/report.json")
+          python3 scripts/engine_sync.py body "$RUNNER_TEMP/update/report.json" > "$RUNNER_TEMP/body.md"
+          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated pull request #$number: $title" >> "$GITHUB_STEP_SUMMARY"
+          elif url=$(gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$RUNNER_TEMP/body.md" 2> "$RUNNER_TEMP/why"); then
+            echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            cat "$RUNNER_TEMP/why"
+            grep -qi "not permitted to create" "$RUNNER_TEMP/why" || exit 1
+            echo "::warning::GitHub Actions may not open pull requests here. The update waits on the branch $BRANCH."
+            {
+              echo "**GitHub Actions may not open pull requests in this repository or its organization.**"
+              echo "The update is ready on the branch \`$BRANCH\`. Open it by hand: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1"
+              echo "To let this workflow do it: Settings > Actions > General > Allow GitHub Actions to create and approve pull requests."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          gh workflow run pr-guard.yml --ref "$BRANCH"
