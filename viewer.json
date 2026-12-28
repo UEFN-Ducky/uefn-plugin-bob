@@ -1,6 +1,6 @@
 {
   "repo": "https://github.com/UEFN-Ducky/uefn-plugin-blender",
-  "commit": "511472f50f9cf3526299f641e84784cdd09158b7",
+  "commit": "dbd59fb40422255b6d34fdac012f0ea089e98832",
   "brand": {
     "id": "bob",
     "label": "Bob",
@@ -16,7 +16,7 @@
     "light": "Light: the scene's own, or one of the studio lights"
   },
   "synced": {
-    "commit": "511472f50f9cf3526299f641e84784cdd09158b7",
+    "commit": "dbd59fb40422255b6d34fdac012f0ea089e98832",
     "brand": "0d98db96d846745b0ad978b14467acd2e1453718675aa0839b049f54c14dddc3",
     "files": {
       "scripts/viewer/bar.js": "c6f8c11b9cb7cbb025d77a01c1d732453093b104437e3b7c65796e39cc3a3201",
@@ -39,10 +39,10 @@
       "scripts/viewer/shader.js": "9095df0244ed8acec132de45a02335e10142f97afac7f3cb982de8909b05ae10",
       "scripts/viewer/shelf.js": "7289babbedd8ab86ca791f84f497c67e44e1e683862d9bafe86d52c7ddf5b182",
       "scripts/viewer/timeline.js": "e81905a497d93c93f66c222b5bac3e0f578619fee44635c7340ca4fe398a5670",
-      "scripts/viewer/viewer.js": "4c3a1d4195ed485c73bfae2293a7bce647433408a48adf5dcead350bb8050d51",
+      "scripts/viewer/viewer.js": "b1e84d135acd34d080927455dba1b1a78e013cb30e6b354a0f042448cefc4cd1",
       "scripts/viewer/world.js": "9b678f32a6ee4ed341933df2ad1628551e16723c49e3941a7826c372652a1454",
       "ui/boot.js": "cf55182254c727aa9fcf3d67ba51486e2ee75348b6b39d86a4b526abcda695c6",
-      "ui/viewer.min.js": "6aa376acd5d9049817f6bfc319fc4f739475222f13156e70c2d91c216242d3bb"
+      "ui/viewer.min.js": "034414d968a32c47cdccf8e7fde94b1f94971ffadfb1ca9a948b1e40602e9287"
     }
   }
 }

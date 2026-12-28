@@ -265,7 +265,7 @@ def restore(project: str, version: str | int = "") -> dict[str, Any]:
                     {"command": "bob_project_restore", "params": {"project": record["id"], "version": before}},
                     before={"version": before}, summary=f"{record['name']}: back to version {row['n']}")
         return {"ok": True, "project": record["id"], "name": record["name"], "version": current_version(record),
-                "restored": row["n"]}
+                "restored": row["n"], "hint": "This brought back the script. bob_build(project) builds its model."}
 
 
 def _undelete(project: str) -> dict[str, Any]:

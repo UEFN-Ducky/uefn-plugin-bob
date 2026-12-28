@@ -86,7 +86,8 @@ def test_a_mug_from_the_first_build_to_the_undo(host):
     assert not broken["ok"] and broken["error"]["line"] == 3 and broken["error"]["text"]
     assert set(scene(host, "ana")) == {"mug"}, "the last good model stays"
 
-    assert tools["bob_project_restore"](project=pid, version=2)["version"] == 4
+    back = tools["bob_project_restore"](project=pid, version=2)
+    assert back["version"] == 4 and "bob_build" in back["hint"], "the model is still the one before"
     drawn = host.rpc["render"](project=pid)
     assert drawn["ok"] and Path(drawn["path"]).read_bytes()[:4] == b"\x89PNG"
 
