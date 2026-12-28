@@ -17,11 +17,8 @@
   const FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
 
   // ------------------------------------------------------------------ helpers
-  /** The backend gives times in seconds or in milliseconds. */
-  const time = (at) => (at < 1e12 ? at * 1000 : at);
-
   function ago(at) {
-    const s = Math.max(0, (Date.now() - time(at)) / 1000);
+    const s = Math.max(0, (Date.now() - at) / 1000);
     return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
   }
 
@@ -61,10 +58,18 @@
 
   const confirm = async (ask) => Boolean((await call("ui.confirm", ask))?.confirmed);
 
-  /** Long work of the plugin: ``fn(job)`` hears the rows of jobs whose id names ``kind``. */
-  const onJob = (kind, fn) => onEvent((e) => {
-    if (e.type === "background_job" && String(e.id).startsWith(JOB) && e.id.includes(kind)) fn(e);
+  /** ``fn(row)`` hears how far the plugin's long work is. Its end is the answer of ``finish``. */
+  const onJob = (fn) => onEvent((e) => {
+    if (e.type === "background_job" && e.phase === "working" && String(e.id).startsWith(JOB)) fn(e);
   });
+
+  /** Long work answers ``running`` after a while; the same call again waits on. ``wanted()``: still. */
+  async function finish(method, params, wanted) {
+    for (;;) {
+      const out = await rpc(method, params);
+      if (!out?.running || !wanted()) return out;
+    }
+  }
 
   function progressBar(percent) {
     const known = typeof percent === "number";
@@ -85,12 +90,13 @@
   let asked = 0;
 
   /**
-   * A 3D view in ``host`` that follows the builds of one chat; ``note`` is the text over it.
+   * A 3D view in ``host`` that follows the builds of one chat ("": those of this page); ``note`` is the
+   * text over it.
    * ``chat()``: {id, name} that notes on the model go to. ``item()``: what the build is called.
    * ``onChange()``: another agent works, or more of the scene is here. ``onParts()``: other parts.
    */
   function scene(host, note, { chat, item, onChange, onParts, empty }) {
-    let view = null, key = "", since = "", polling = false, timer = 0, away = 0, parked = null, working = [];
+    let view = null, key = null, since = "", polling = false, timer = 0, away = 0, parked = null, working = [];
     const unseen = () => hidden() || !host.offsetParent;
 
     function say(title, text) {
@@ -194,7 +200,7 @@
       close() {
         clearTimeout(timer);
         drop();
-        key = "";
+        key = null;
         parked = null;
       },
       /** The page is on screen again. */
@@ -210,7 +216,7 @@
       parts: () => (view ? view.parts() : []),
       loaded: () => (view ? view.loaded() : 1),
       /** Who works on this build. The app's own window knows who runs (ui/boot.js answers). */
-      askTeam() { if (view && key) parent.postMessage({ channel: TEAM, id: `run:${key}`, ask: true }, "*"); },
+      askTeam() { if (view) parent.postMessage({ channel: TEAM, id: `run:${key}`, ask: true }, "*"); },
       async team(now) {
         const mine = view;
         const { team = [] } = await rpc("live_team", { chat: key, running: now.running });
@@ -249,7 +255,8 @@
   }
 
   // ------------------------------------------------------------------- pages
-  const pages = {}; // name -> {look(): asks for news, live(): the screen's name for live editing}
+  // name -> {look(): it came on screen, tick(): every 3 s while it is, live(): the screen's name for live editing}
+  const pages = {};
   let tab = "builds", ready = false, ticking = 0;
 
   /** Names what is on screen: teammates in a live group follow it, and a moved tab comes back to it. */
@@ -274,19 +281,24 @@
   }
 
   function look() {
+    if (ready && !hidden()) pages[tab].look();
     clearTimeout(ticking);
-    ticking = setTimeout(look, LOOK_MS);
-    if (ready && !hidden()) pages[tab]?.look();
+    ticking = setTimeout(tick, LOOK_MS);
+  }
+
+  function tick() {
+    if (!hidden()) pages[tab].tick();
+    ticking = setTimeout(tick, LOOK_MS);
   }
 
   /** Opens a screen by the name ``place`` gave it. */
   function goTo(at) {
     const cut = String(at || "").lastIndexOf(":"), id = String(at).slice(0, cut), what = String(at).slice(cut + 1);
-    if (what === "project" && pages.projects) {
+    if (what === "project") {
       show("projects");
-      pages.projects.open?.(id);
+      pages.projects.open(id);
     } else if (pages[what]) {
-      if (what === "projects") pages.projects.close?.();
+      if (what === "projects") pages.projects.close();
       show(what);
     }
   }
@@ -301,7 +313,7 @@
   window.addEventListener("ducky-live-goto", (e) => { if (ready) goTo(e.detail?.view); });
 
   // ------------------------------------------------------------- first start
-  let settingUp = ""; // the id of the running job
+  let settingUp = false;
 
   function gate(html) {
     $("setup").innerHTML = html;
@@ -310,7 +322,7 @@
 
   function offer(problem) {
     gate(`<div class="dk-empty__title">Set up Bob</div>
-      <p>Bob builds 3D models from short scripts. It is a small program that Ducky downloads once and checks before it runs</p>
+      <p>Bob is a small program that builds 3D models from short scripts. Ducky downloads it once and checks it before it runs.</p>
       ${problem ? `<div class="dk-error" role="alert">${esc(problem)}</div>` : ""}
       <button class="dk-btn dk-btn--primary" id="set-up">Set up</button>`);
   }
@@ -328,38 +340,30 @@
       return gate(`<div class="dk-empty__title">Bob didn't answer</div><p>${esc(err.message)}</p><button class="dk-btn dk-btn--secondary" id="set-up-again">Try again</button>`);
     }
     if (now.ready) return enter();
-    if (settingUp) return void setTimeout(check, 2000);
     if (now.supported === false) return gate(`<div class="dk-empty__title">Bob doesn't run on this PC</div><p>${esc(now.detail)}</p>`);
     offer();
   }
 
   async function setUp() {
-    settingUp = `${JOB}setup`;
+    settingUp = true;
     working({});
     try {
-      const out = await rpc("setup");
-      if (settingUp && out?.job_id) settingUp = out.job_id;
+      await finish("setup", {}, () => settingUp);
       if (settingUp) await check();
     } catch (err) {
-      settingUp = "";
-      offer(err.message);
+      if (settingUp) offer(err.message);
     }
+    settingUp = false;
   }
 
-  onJob("setup", (job) => { // also when an agent's first build started it
-    if (ready) return;
-    settingUp = job.phase === "working" ? job.id : "";
-    if (job.phase === "error") offer(job.detail);
-    else if (job.phase === "done") check();
-    else working(job);
-  });
+  onJob((job) => { if (settingUp && job.id === `${JOB}setup`) working(job); });
 
   $("setup").onclick = (e) => {
     if (e.target.id === "set-up") setUp();
     if (e.target.id === "set-up-again") check();
     if (e.target.id === "set-up-cancel") {
-      rpc("cancel_job", { job_id: settingUp }).catch(fail);
-      settingUp = "";
+      rpc("cancel_job", { job_id: `${JOB}setup` }).catch(fail);
+      settingUp = false;
       offer();
     }
   };
@@ -367,7 +371,6 @@
   async function enter() {
     if (ready) return;
     ready = true;
-    settingUp = "";
     $("setup").hidden = true;
     $("tabs").hidden = false;
     show("builds");
@@ -377,7 +380,7 @@
 
   // ------------------------------------------------------------------ builds
   let state = { runs: [], files: [] };
-  let pick = "", chosen = false; // chosen: the person picked it, so a new build doesn't take over
+  let pick = null, chosen = false; // chosen: the person picked it, so a new build doesn't take over
 
   /** The build a chat works on. A team is one build: whichever of its agents is named, it is this row. */
   const rowOf = (chat) => state.runs.find((r) => (r.chats || [r.chat]).includes(chat));
@@ -444,7 +447,8 @@
   }
 
   pages.builds = {
-    async look() {
+    look: () => pages.builds.tick(),
+    async tick() {
       stage.wake();
       try {
         const out = await rpc("studio");
@@ -479,17 +483,10 @@
     if (e.type === "appearance_theme") setTimeout(() => scenes.forEach((s) => s.recolor()), 50);
     if (e.type === "panel.visibility" && e.visible) look();
     if (e.type === "bob_activity" && tab === "builds") look();
-    if (e.type === "plugin_scope_changed" && ready) {
-      if (e.reason === "switched") {
-        chosen = false;
-        pick = "";
-      }
-      pages.projects?.changed?.(e);
-      look();
-    }
+    if (ready && (e.type === "plugin_scope_changed" || e.type === "bob_changed")) pages.projects.changed(e);
   });
-  call("plugin.subscribe", { types: ["background_job", "bob_activity"] }).catch(() => { /* status and the look ask anyway */ });
+  call("plugin.subscribe", { types: ["background_job", "bob_activity", "bob_changed"] }).catch(() => { /* status and the look ask anyway */ });
 
-  window.BobTab = { $, esc, rpc, call, ago, count, draw, fail, act, confirm, onJob, progressBar, scene, sendNotes, pages, place, look, JOB };
+  window.BobTab = { $, esc, rpc, call, ago, count, draw, fail, act, confirm, JOB, onJob, finish, progressBar, scene, sendNotes, pages, place };
   document.addEventListener("DOMContentLoaded", check); // the other scripts of the page are in by then
 })();

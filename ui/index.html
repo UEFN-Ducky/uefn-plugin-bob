@@ -36,9 +36,73 @@
     </aside>
   </div>
 
-  <div class="page" id="projects-page" role="tabpanel" aria-labelledby="tab-projects" hidden></div>
+  <div class="page projects" id="projects-page" role="tabpanel" aria-labelledby="tab-projects" hidden>
+    <div class="gallery-page" id="gallery-page">
+      <div class="bar">
+        <div class="bar__title"><b>Projects</b><span id="gallery-status" role="status"></span></div>
+        <button class="dk-btn dk-btn--secondary" id="undelete" hidden>Bring it back</button>
+        <button class="dk-btn dk-btn--primary" id="new">New project</button>
+      </div>
+      <div class="dk-row new" id="new-form" hidden>
+        <input class="dk-input" id="new-name" maxlength="80" placeholder="Street lamp" aria-label="Name of the new project">
+        <button class="dk-btn dk-btn--primary" id="new-create">Create</button>
+        <button class="dk-btn dk-btn--ghost" id="new-cancel">Cancel</button>
+      </div>
+      <div class="gallery" id="gallery"><div class="dk-loading">Looking for projects</div></div>
+    </div>
+
+    <div class="dk-layout page" id="project-page" hidden>
+      <section class="dk-sidebar script" aria-label="Script">
+        <div class="script__head">
+          <span class="dk-sidebar__title">Script</span>
+          <button class="dk-btn dk-btn--secondary" id="build" title="Build (Ctrl+Enter)" data-live-id="build">Build</button>
+        </div>
+        <div class="notice" id="notice" role="status" hidden>
+          <span>Someone changed this script while you were typing</span>
+          <span class="dk-row"><button class="dk-btn dk-btn--secondary" id="take-theirs">Load theirs</button><button class="dk-btn dk-btn--ghost" id="keep-mine">Keep mine</button></span>
+        </div>
+        <div class="code">
+          <div class="code__lines" id="lines" aria-hidden="true"></div>
+          <div class="code__field">
+            <div class="code__bad" id="bad-line" hidden></div>
+            <textarea id="script" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Script" aria-describedby="problem" data-live-id="script"></textarea>
+          </div>
+        </div>
+      </section>
+      <main class="dk-main project">
+        <div class="bar">
+          <button class="dk-btn dk-btn--ghost dk-btn--icon" id="back" title="All projects" aria-label="All projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div class="bar__title"><b id="p-title"></b><span id="p-status" role="status"></span></div>
+          <button class="dk-btn dk-btn--ghost" id="show-file" hidden>Show in folder</button>
+          <div id="export"></div>
+          <button class="dk-btn dk-btn--secondary" id="to-blender" title="Hand the model to Blender">To Blender</button>
+          <button class="dk-btn dk-btn--secondary" id="to-uefn" title="Import the model into the open island">To UEFN</button>
+        </div>
+        <div class="stage" id="p-stage">
+          <div class="stage__note dk-empty" id="p-note"></div>
+          <button class="problem dk-error" id="problem" hidden></button>
+          <figure class="shot" id="shot" hidden><img alt="The newest picture"><button class="dk-btn dk-btn--secondary" id="shot-close">Back to 3D</button></figure>
+        </div>
+        <div class="dk-row ask">
+          <input class="dk-input" id="wish" placeholder="Make the pole thinner and add a second lamp" aria-label="What a ducky should change">
+          <button class="dk-btn dk-btn--primary" id="ask">Ask a ducky</button>
+        </div>
+      </main>
+      <aside class="dk-sidebar dk-sidebar--right project-side" aria-label="Values, picture and versions">
+        <div class="dk-sidebar__title">Values</div>
+        <div id="values"></div>
+        <div class="dk-sidebar__title">Picture</div>
+        <div id="render"></div>
+        <div id="warnings-box" hidden><div class="dk-sidebar__title">Bob's hints</div><div id="warnings"></div></div>
+        <div class="dk-sidebar__title" id="versions-title">Versions</div>
+        <div id="versions"></div>
+      </aside>
+    </div>
+  </div>
 
   <script src="viewer.min.js"></script>
   <script src="studio.js"></script>
+  <script src="editor.js"></script>
+  <script src="projects.js"></script>
 </body>
 </html>
