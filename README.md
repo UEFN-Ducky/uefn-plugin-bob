@@ -3,8 +3,6 @@
 Agents build 3D models from short scripts with [Bob](https://github.com/Bndrwe/bob), in milliseconds, and you
 watch the whole team build live in 3D. A plugin for [UEFN Ducky](https://github.com/UEFN-Ducky), MIT licensed.
 
-> In development. It is not in the Ducky Store yet.
-
 ## What you get
 
 - **Agents that model.** The `bob_*` tools build a script into solid parts and check every one: faces, watertight,
@@ -19,7 +17,6 @@ watch the whole team build live in 3D. A plugin for [UEFN Ducky](https://github.
 - **To UEFN or Blender.** Send a model to your island, or hand it to Blender for sculpting and back.
 - **Skills.** A core Bob skill with 12 guides (language, parts, materials, scenes, lighting and camera, rigs and animation,
   batches, live view, teams, UEFN export, printing, fixing errors) plus art packs, so agents model well from the first script.
-- **Workflows.** Make a model, 20 variants, Model to UEFN, built from Bob's own nodes.
 
 ## Bob or Blender
 

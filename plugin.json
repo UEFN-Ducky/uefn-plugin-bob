@@ -1,7 +1,7 @@
 {
   "id": "bob",
   "kind": "plugin",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "label": "Bob",
   "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN or Blender.",
   "min_app_version": "1.2.555",
@@ -141,73 +141,6 @@
             {"id": "text", "label": "Summary", "type": "text"}
           ]
         }
-      ],
-      "templates": [
-        {
-          "id": "bob-make-a-model",
-          "label": "Make a model",
-          "category": "Bob",
-          "description": "Describe what you want. An agent writes the Bob script, it is built and checked, and you get a picture.",
-          "graph": {
-            "nodes": [
-              {"id": "s", "type": "start.chat", "x": 0, "y": 0, "config": {}},
-              {"id": "a", "type": "pipeline.agent", "label": "Write the script", "x": 300, "y": 0, "config": {"prompt": "Write one Bob script for the request: real size in metres, one named part per material, bottom on z=0. Read the Bob skill first. Reply with the script only, no explanation and no code fence."}},
-              {"id": "b", "type": "bob.build", "x": 600, "y": 0, "config": {}},
-              {"id": "r", "type": "bob.render", "x": 900, "y": 0, "config": {"preview": true}},
-              {"id": "f", "type": "pipeline.finish", "x": 1200, "y": 0, "config": {}}
-            ],
-            "edges": [
-              {"source": "s", "target": "a", "kind": "main"},
-              {"source": "a", "target": "b", "kind": "main"},
-              {"source": "b", "target": "r", "kind": "main"},
-              {"source": "r", "target": "f", "kind": "main"},
-              {"source": "a", "target": "b", "kind": "data", "source_pin": "text", "target_pin": "script"},
-              {"source": "b", "target": "r", "kind": "data", "source_pin": "project", "target_pin": "project"}
-            ]
-          }
-        },
-        {
-          "id": "bob-20-variants",
-          "label": "20 variants",
-          "category": "Bob",
-          "description": "Describe a prop. An agent writes one script with its sizes and colours at the top, then Bob builds 20 variants at once.",
-          "graph": {
-            "nodes": [
-              {"id": "s", "type": "start.chat", "x": 0, "y": 0, "config": {}},
-              {"id": "a", "type": "pipeline.agent", "label": "Write script and sets", "x": 300, "y": 0, "config": {"prompt": "Write one Bob script for the request. Put the numbers and the material name that should vary at the top as plain assignments (w = 1.2). Build it once with bob_build, fix every error and warning, then reply with the project id only."}},
-              {"id": "v", "type": "input.text", "label": "Sets (JSON list of 20)", "x": 300, "y": 160, "config": {"value": "[\"w=0.8\", \"w=1.0\", \"w=1.2\", \"w=1.4\", \"w=1.6\"]"}},
-              {"id": "b", "type": "bob.batch", "x": 600, "y": 0, "config": {}},
-              {"id": "f", "type": "pipeline.finish", "x": 900, "y": 0, "config": {}}
-            ],
-            "edges": [
-              {"source": "s", "target": "a", "kind": "main"},
-              {"source": "a", "target": "b", "kind": "main"},
-              {"source": "b", "target": "f", "kind": "main"},
-              {"source": "a", "target": "b", "kind": "data", "source_pin": "text", "target_pin": "project"},
-              {"source": "v", "target": "b", "kind": "data", "source_pin": "text", "target_pin": "sets"}
-            ]
-          }
-        },
-        {
-          "id": "bob-model-to-uefn",
-          "label": "Model to UEFN",
-          "category": "Bob",
-          "description": "Name a Bob project. It is exported and imported into the island.",
-          "graph": {
-            "nodes": [
-              {"id": "s", "type": "start.chat", "x": 0, "y": 0, "config": {}},
-              {"id": "a", "type": "pipeline.agent", "label": "Which project", "x": 300, "y": 0, "config": {"prompt": "Find the Bob project the request means (bob_projects lists them). Reply with the project id only."}},
-              {"id": "u", "type": "bob.to_uefn", "x": 600, "y": 0, "config": {}},
-              {"id": "f", "type": "pipeline.finish", "x": 900, "y": 0, "config": {}}
-            ],
-            "edges": [
-              {"source": "s", "target": "a", "kind": "main"},
-              {"source": "a", "target": "u", "kind": "main"},
-              {"source": "u", "target": "f", "kind": "main"},
-              {"source": "a", "target": "u", "kind": "data", "source_pin": "text", "target_pin": "project"}
-            ]
-          }
-        }
       ]
     },
     "walkthrough": {
@@ -231,12 +164,6 @@
           "target": "settings.tab.bob",
           "title": "Bob or Blender",
           "body": "Choose here whether agents ask you once per job, or always use Bob, Blender or the best fit. The Watch in 3D button can be turned off here too.",
-          "advance": "next"
-        },
-        {
-          "target": "header.automations",
-          "title": "Workflows",
-          "body": "Make a model, 20 variants and Model to UEFN are ready in Workflows, built from Bob's nodes.",
           "advance": "next"
         }
       ]

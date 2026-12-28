@@ -94,17 +94,11 @@ def test_manifest_settings_and_tools() -> None:
     assert m["data_locks"]["pictures/"] == "none" and m["data_locks"]["files/"] == "none" and m["data_local"]
 
 
-def test_manifest_workflows_use_declared_nodes() -> None:
+def test_manifest_workflow_nodes() -> None:
     auto = _manifest()["contributes"]["automations"]
-    declared = {n["id"] for n in auto["nodes"]}
-    assert declared == {"bob.build", "bob.batch", "bob.render", "bob.export", "bob.to_uefn"}
-    assert {t["label"] for t in auto["templates"]} == {"Make a model", "20 variants", "Model to UEFN"}
-    for template in auto["templates"]:
-        ids = {n["id"]: n["type"] for n in template["graph"]["nodes"]}
-        assert any(t.startswith("bob.") for t in ids.values()), template["label"]
-        assert {t for t in ids.values() if t.startswith("bob.")} <= declared
-        for e in template["graph"]["edges"]:
-            assert e["source"] in ids and e["target"] in ids, template["label"]
+    assert {n["id"] for n in auto["nodes"]} == {"bob.build", "bob.batch", "bob.render", "bob.export", "bob.to_uefn"}
+    # Up to 1.2.555 the app can't run a plugin's nodes, so no ready-made workflow is offered yet.
+    assert "templates" not in auto
 
 
 def test_tour_and_icon() -> None:
