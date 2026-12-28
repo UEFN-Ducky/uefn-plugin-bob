@@ -48,6 +48,7 @@ def bob(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     host.push_ui_event, host._resolve_ask_user_conv_id = plugin.pushed.append, lambda: plugin.asking[0]
     host.load_conversation_meta = lambda chat: type("Meta", (), {"title": f"Title {chat}"})()
     monkeypatch.setitem(sys.modules, "backend.plugin_api", host)
+    monkeypatch.setattr(plugin.engine, "status", lambda: {"ready": True, "detail": "Bob 1.3.3"})
     plugin.api = Api(tmp_path / "plugin_local" / "bob")
     before = threading.active_count()
     plugin.view.register(plugin.api)
