@@ -1,0 +1,48 @@
+{
+  "repo": "https://github.com/UEFN-Ducky/uefn-plugin-blender",
+  "commit": "511472f50f9cf3526299f641e84784cdd09158b7",
+  "brand": {
+    "id": "bob",
+    "label": "Bob",
+    "global": "__duckyBobView",
+    "event": "bob_activity",
+    "store": "uefn-ducky-bob-live",
+    "notes": "uefn-ducky-bob-notes",
+    "team": "uefn-ducky-bob-team",
+    "command": "bob",
+    "app": false,
+    "watch": "Watch Bob in 3D",
+    "space": "in Bob (metres, Z up)",
+    "light": "Light: the scene's own, or one of the studio lights"
+  },
+  "synced": {
+    "commit": "511472f50f9cf3526299f641e84784cdd09158b7",
+    "brand": "0d98db96d846745b0ad978b14467acd2e1453718675aa0839b049f54c14dddc3",
+    "files": {
+      "scripts/viewer/bar.js": "c6f8c11b9cb7cbb025d77a01c1d732453093b104437e3b7c65796e39cc3a3201",
+      "scripts/viewer/brand.json": "0d98db96d846745b0ad978b14467acd2e1453718675aa0839b049f54c14dddc3",
+      "scripts/viewer/build.mjs": "1c114018cf47a205b02962f4a21156dab5ddf8efdeb6e595c8f6b5884aa47bdc",
+      "scripts/viewer/crew.js": "8ee0b426778b41e7011f1cd692271299b53979f6a7a13c6482357e65ac0714a6",
+      "scripts/viewer/crowd.js": "393dbc33184fb57ab834a7b010f544473c7e33fe5de9ab193789b6177a9f0463",
+      "scripts/viewer/dom.js": "981d839cb5dbae22177630c02555f731804b5def7a564be5867eddaa94b454c6",
+      "scripts/viewer/effects.js": "af479f1c618ea2f69e8d827e98824ce1c57df7bb941e123aa7f9a079990839ac",
+      "scripts/viewer/lamps.js": "3716b2282e439566ce286f2511b19841a58df1e620e08cbebbcee43fc8225ebf",
+      "scripts/viewer/loader.js": "5f0163049f6ebf6909d1facbb2d58c394ddbca34cde6da085dafce45df630188",
+      "scripts/viewer/look.js": "cbef20f3177fb9f5c244c0c07693529a5965ba888eb9dd0967a1899b27ab2d92",
+      "scripts/viewer/nodes.glsl.js": "0ac52466b244f696948bdb5177459d0282e17b1ea20eaf13f5a09269c11c9831",
+      "scripts/viewer/notes.js": "70ad094048ddf7a9f0f3c832790dc7d6091c478b83dcd21e9166d87086e4bf3b",
+      "scripts/viewer/package.json": "a095da111678eeab8b7924d64e2463edf3298531aa2748d2c7ce860e24e155f9",
+      "scripts/viewer/paints.js": "f9c78886ef5b0aad599718d3121336c001debdc93cb5e4b694ca27a207f5c1dd",
+      "scripts/viewer/pictures.js": "da4c1bae62f2357d5d4a7e11e1a790471aca0445393814ff5d998a7e10aab187",
+      "scripts/viewer/plain.js": "84c678620049d322bef036dbd6fbc752a084ff238b84f60369d21d1fb9934159",
+      "scripts/viewer/rays.js": "a2a781361e226b18c3c376ff977994dc5d12631a89b998932727c8eece98bd39",
+      "scripts/viewer/shader.js": "9095df0244ed8acec132de45a02335e10142f97afac7f3cb982de8909b05ae10",
+      "scripts/viewer/shelf.js": "7289babbedd8ab86ca791f84f497c67e44e1e683862d9bafe86d52c7ddf5b182",
+      "scripts/viewer/timeline.js": "e81905a497d93c93f66c222b5bac3e0f578619fee44635c7340ca4fe398a5670",
+      "scripts/viewer/viewer.js": "4c3a1d4195ed485c73bfae2293a7bce647433408a48adf5dcead350bb8050d51",
+      "scripts/viewer/world.js": "9b678f32a6ee4ed341933df2ad1628551e16723c49e3941a7826c372652a1454",
+      "ui/boot.js": "cf55182254c727aa9fcf3d67ba51486e2ee75348b6b39d86a4b526abcda695c6",
+      "ui/viewer.min.js": "6aa376acd5d9049817f6bfc319fc4f739475222f13156e70c2d91c216242d3bb"
+    }
+  }
+}

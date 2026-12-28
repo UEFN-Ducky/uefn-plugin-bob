@@ -1,0 +1,14 @@
+{
+  "id": "bob",
+  "label": "Bob",
+  "global": "__duckyBobView",
+  "event": "bob_activity",
+  "store": "uefn-ducky-bob-live",
+  "notes": "uefn-ducky-bob-notes",
+  "team": "uefn-ducky-bob-team",
+  "command": "bob",
+  "app": false,
+  "watch": "Watch Bob in 3D",
+  "space": "in Bob (metres, Z up)",
+  "light": "Light: the scene's own, or one of the studio lights"
+}
