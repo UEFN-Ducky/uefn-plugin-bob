@@ -97,12 +97,12 @@ def test_a_body_by_bob_and_a_seat_by_blender_are_one_car(bob, tmp_path: Path) ->
     build(bob, "a", "body", {"body": "b", "bolt": "bob-bolt"}, item="Hypercar", view={"exposure": 1})
     blender_builds(tmp_path, "b", {"seat": "s", "bolt": "blender-bolt"}, item=" hypercar".strip(), view={"transform": "AgX"})
     bob.view.crew.forget()
-    want = {"body": ("mesh:b", "bob"), "seat": ("mesh:s", "blender"),
-            "bolt": ("mesh:bob-bolt", "bob"), "bolt (2)": ("mesh:blender-bolt", "blender")}
+    want = {"body": ("mesh:b", "Bob"), "seat": ("mesh:s", "Blender"),
+            "bolt": ("mesh:bob-bolt", "Bob"), "bolt (2)": ("mesh:blender-bolt", "Blender")}
     assert scene(bob, "a") == want, "two parts of one name are both kept"
     assert scene(bob, "b") == want, "the Blender agent's chat shows the same scene"
     out = bob.rpc["live_view"](chat="a", lean=True)
-    assert {a["name"]: a["tool"] for a in out["agents"]} == {"Title a": "bob", "Title b": "blender"}
+    assert {a["name"]: a["tool"] for a in out["agents"]} == {"Title a": "Bob", "Title b": "Blender"}
     assert out["view"] == {"exposure": 1}, "Blender's color settings are not for Bob's viewer"
     events = bob.rpc["live_history"](chat="a")
     assert events["ok"]
@@ -114,7 +114,7 @@ def test_a_body_by_bob_and_a_seat_by_blender_are_one_car(bob, tmp_path: Path) ->
 
 def test_without_blender_nothing_changes(bob) -> None:
     build(bob, "a", "body", {"body": "b"}, item="Hypercar")
-    assert scene(bob, "a") == {"body": ("mesh:b", "bob")}
+    assert scene(bob, "a") == {"body": ("mesh:b", "Bob")}
 
 
 def test_one_agent_with_both_tools(bob, tmp_path: Path) -> None:
@@ -143,7 +143,7 @@ def test_a_chats_projects_of_one_item_show_together_and_others_alone(bob) -> Non
     build(bob, "a", "body", {"body": "b1", "bolt": "big"}, item="Hypercar", ago=20)
     assert set(scene(bob, "a")) == {"wheel", "body", "bolt", "bolt (2)"}
     build(bob, "a", "body", {"body": "b2"}, item="Hypercar", ago=10)  # a new version from another process
-    assert scene(bob, "a") == {"wheel": ("mesh:w", "bob"), "bolt": ("mesh:small", "bob"), "body": ("mesh:b2", "bob")}
+    assert scene(bob, "a") == {"wheel": ("mesh:w", "Bob"), "bolt": ("mesh:small", "Bob"), "body": ("mesh:b2", "Bob")}
     (row,) = bob.rpc["studio"]()["runs"]
     assert (row["item"], row["parts"], row["agents"]) == ("Hypercar", 3, 1)
     # The person's own builds in the tab: each project alone, also after going back to the first.
@@ -162,4 +162,4 @@ def test_the_time_lapse_keeps_both_tools_parts(bob, tmp_path: Path, monkeypatch:
     bob.view.crew.forget()
     events = bob.rpc["live_history"](chat="a")["events"]
     assert [[(o["id"], o["tool"]) for o in e["set"]] for e in events] == [
-        [("body", "bob"), ("bolt", "bob")], [("seat", "blender"), ("bolt (2)", "blender")]]
+        [("body", "Bob"), ("bolt", "Bob")], [("seat", "Blender"), ("bolt (2)", "Blender")]]

@@ -154,7 +154,7 @@ def feeds(folder: str, chat: str) -> list[dict[str, Any]]:
     crew = mates(folder, chat, [*boxes, *theirs])
     out = [{"chat": c, "name": studio.chat_title(c), "base": boxes[c], "lead": lead_of(c), "tool": live_view.TOOL}
            for c in crew if c in boxes]
-    out += _others(folder, chat, out, {c: theirs[c] for c in crew if c in theirs}, "blender")
+    out += _others(folder, chat, out, {c: theirs[c] for c in crew if c in theirs}, "Blender")
     _FEEDS[(folder, chat)] = (time.monotonic(), out)
     return out
 
