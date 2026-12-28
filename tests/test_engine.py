@@ -222,14 +222,25 @@ def test_ordinary_scripts_pass(engine, script):
     engine.check_script(script)
 
 
-def test_run_checks_the_script_wherever_it_comes_from(engine, tmp_path):
+@pytest.mark.parametrize("root", [False, True])
+def test_run_checks_the_script_wherever_it_comes_from(engine, tmp_path, monkeypatch, root):
+    """Here, or by Bob itself when it knows ``--root``."""
+    seen = []
+    monkeypatch.setattr(engine, "_config", lambda: {"root_option": root})
+    monkeypatch.setattr(engine, "_ensure", lambda progress, stopped: Path("bob"))
+    monkeypatch.setattr(engine, "_execute", lambda command, cwd, **kw: seen.append(command) or engine.Result(0, "", "", 0))
     bad = 'load("../x.stl")'
     (tmp_path / "main.pipe").write_text(bad, encoding="utf-8")
     (tmp_path / "wide.pipe").write_text(bad, encoding="utf-16")
     for args, stdin in ((["eval", "main.pipe"], ""), (["eval", "wide.pipe"], ""), (["eval", "-"], bad),
                         (["eval", "-", "--set", 'f="../x.stl"'], "f=1")):
-        with pytest.raises(engine.ScriptRefused):
+        if root:
             engine.run(args, tmp_path, stdin=stdin)
+            assert seen.pop()[-2:] == ["--root", "."]
+        else:
+            with pytest.raises(engine.ScriptRefused):
+                engine.run(args, tmp_path, stdin=stdin)
+    assert not seen
 
 
 def test_with_root_bob_checks_and_whole_paths_become_relative(engine, tmp_path, monkeypatch):

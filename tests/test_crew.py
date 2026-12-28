@@ -73,8 +73,14 @@ def test_a_group_in_a_group_is_one_scene_with_sub_agents_under_their_lead(crew, 
         assert set(scene(crew, tmp_path, chat)) == {"boss part", "seats part", "belts part"}, chat
     leads = {a["id"]: (a["lead"] or {}).get("id") for a in crew.live_view.together(crew.feeds(folder, "belts"), lean=True)["agents"]}
     assert leads == {"boss#0": None, "seats#0": "boss#0", "belts#0": "seats#0"}
-    row = next(r for r in crew.builds(folder, crew.studio.runs(tmp_path)) if r["agents"] > 1)
-    assert (row["title"], set(row["chats"])) == ("Boss", {"boss", "seats", "belts"})
+    runs = [r for r in crew.studio.runs(tmp_path) if r["chat"] != "lamp"]
+    for last in range(3):  # whoever built last
+        (row,) = crew.builds(folder, runs[last:] + runs[:last])
+        assert (row["title"], set(row["chats"])) == ("Boss", {"boss", "seats", "belts"})
+    crew.set_item(folder, "seats", "Hypercar")
+    for last in range(3):
+        (row,) = crew.builds(folder, runs[last:] + runs[:last])
+        assert (row["title"], row["item"], row["agents"]) == ("Hypercar", "Hypercar", 3)
     assert set(crew.watchers(folder, "belts")) == {"belts", "inside", "team", "seats", "boss"}
 
 
