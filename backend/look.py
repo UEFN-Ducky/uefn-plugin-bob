@@ -15,7 +15,7 @@ CURVES = ("aces", "agx", "filmic", "film", "none")
 
 
 def _read(name: str) -> tuple[dict[str, Any], str]:
-    raw = (FOLDER / f"{name}.bin").read_bytes()
+    raw = (FOLDER / f"{name}.look").read_bytes()  # not .bin: the Store's build leaves those out
     size = struct.unpack_from("<I", raw)[0]
     return json.loads(raw[4:4 + size]), base64.b64encode(zlib.decompress(raw[4 + size:])).decode("ascii")
 

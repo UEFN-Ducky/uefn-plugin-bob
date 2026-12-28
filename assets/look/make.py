@@ -1,7 +1,7 @@
 """Makes the files next to this one: ``py -3 make.py [folder]``.
 
-``light.bin``: the studio that Bob puts around a model nobody lit (``studio_rig`` and the gray sky in
-Bob's render.rt), as a picture of all directions. ``<curve>.bin``: a cube of what the screen shows for
+``light.look``: the studio that Bob puts around a model nobody lit (``studio_rig`` and the gray sky in
+Bob's render.rt), as a picture of all directions. ``<curve>.look``: a cube of what the screen shows for
 a scene color, one for each tone curve Bob's renderer has. Everything is worked out here from Bob's
 own numbers; nothing comes from another program's files.
 """
@@ -151,6 +151,6 @@ def colors(path: Path, curve: Callable[[Vector], Vector]) -> None:
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
-    light(folder / "light.bin")
+    light(folder / "light.look")
     for name, shape in CURVES.items():
-        colors(folder / f"{name}.bin", shape)
+        colors(folder / f"{name}.look", shape)

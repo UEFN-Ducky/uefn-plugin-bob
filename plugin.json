@@ -1,7 +1,7 @@
 {
   "id": "bob",
   "kind": "plugin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "label": "Bob",
   "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN or Blender.",
   "min_app_version": "1.2.555",

@@ -21,6 +21,9 @@ def test_the_zip_holds_the_plugin_only(tmp_path, monkeypatch) -> None:
     assert {"plugin.json", "LICENSE", "THIRD_PARTY.md", "backend/engine.json"} <= set(names)
     assert {n.split("/")[0] for n in names if "/" in n} == {"assets", "backend", "skills", "ui"}
     assert not [n for n in names if n.split("/")[-1].startswith(("test_", "."))]
+    # The Store's build leaves these out without a word, so nothing the plugin needs may end like that.
+    assert not [n for n in names if n.lower().endswith((".bin", ".zip", ".pyc", ".pyo"))]
+    assert {f"assets/look/{n}.look" for n in ("light", "aces", "agx", "filmic", "film", "none")} <= set(names)
     # Bob for every system, exactly as the plugin will check them.
     rows = json.loads(packed.read("backend/engine.json"))["programs"].values()
     assert {n for n in names if n.startswith("backend/programs/")} == {f"backend/programs/{r['file']}" for r in rows} and len(rows) == 5

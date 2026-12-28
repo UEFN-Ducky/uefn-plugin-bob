@@ -62,8 +62,8 @@ def test_exposure_and_odd_wishes():
 
 def test_small_and_made_by_make(tmp_path):
     assert sum(p.stat().st_size for p in look.FOLDER.iterdir() if p.is_file()) < 2_000_000
-    make.colors(tmp_path / "none.bin", make.CURVES["none"])
-    make.light(tmp_path / "light.bin")
+    make.colors(tmp_path / "none.look", make.CURVES["none"])
+    make.light(tmp_path / "light.look")
     for name in ("none", "light"):  # the numbers, not the bytes: zlib differs from one Python to the next
         kept, there = look._read(name), look.FOLDER
         look.FOLDER = tmp_path
