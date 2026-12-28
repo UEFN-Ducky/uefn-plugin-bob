@@ -40,7 +40,7 @@ def _prune_superseded_zips(keep: pathlib.Path | None = None, pattern: str = "*.d
             z.unlink()
         except OSError:
             pass
-SKIP_NAMES = {".git", "scripts", "deploy", ".gitignore", "README.md", "__pycache__"}
+SKIP_NAMES = {".git", "scripts", "tests", "deploy", ".gitignore", "README.md", "__pycache__"}
 SKIP_SUFFIX = {".pyc", ".pyo", ".zip", ".ducky-plugin"}
 
 
@@ -68,6 +68,8 @@ def build_zip(*, out: Path | None = None) -> Path:
             if not rel_parts or rel_parts[0] in SKIP_NAMES or any(p.startswith(".") for p in rel_parts):
                 continue
             if path.suffix.lower() in SKIP_SUFFIX or path.name.startswith("."):
+                continue
+            if path.suffix == ".py" and path.name.startswith("test_"):
                 continue
             arc = "/".join(rel_parts)
             zf.writestr(arc, path.read_bytes())
