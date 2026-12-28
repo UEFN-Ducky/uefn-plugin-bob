@@ -59,7 +59,7 @@ VIEWER = """window.views = []; window.__duckyBobView = {createView(host, on) {
   let rows = []; const v = {on, applied: 0, colors: null, team: null, shown: "", disposed: false,
     apply(s) { rows = s.objects; v.applied++; on.onParts(); }, setAgents() {}, setTeam(t) { v.team = t; }, setColors(c) { v.colors = c; },
     dispose() { v.disposed = true; canvas.remove(); }, showPart(id) { v.shown = id; }, spot: () => null, goBack() {},
-    parts: () => rows.map((o) => ({id: o.id, tris: 1200})), loaded: () => 1, stats: () => ({objects: rows.length})};
+    parts: () => rows.map((o) => ({id: o.id, tris: 1200, tool: o.tool})), loaded: () => 1, stats: () => ({objects: rows.length})};
   window.views.push(v); return v; }};"""
 
 HOST = """<!doctype html><style>html,body{margin:0;height:100%}iframe{border:0;width:100vw;height:100vh;display:block}</style>
@@ -237,8 +237,10 @@ def test_a_running_build_opens_by_itself_with_its_parts(tab) -> None:
 
 def test_a_team_is_one_build_and_its_scene_never_starts_over(tab) -> None:
     team = run_row(chats=["c1", "c2", "c3"], agents=3, live=2, item="City")
-    page, f = tab(studio={"ok": True, "runs": [team], "files": []})
+    mixed = {**snapshot("body"), "objects": [{"id": "body", "tool": "Bob"}, {"id": "lid", "tool": "Blender"}]}
+    page, f = tab(studio={"ok": True, "runs": [team], "files": []}, live_view=mixed)
     f.locator("#parts [data-key='lid']").wait_for()
+    assert f.locator("#parts [data-key='lid'] span").last.inner_text() == "Blender · 1.2k"
     assert f.locator("#builds .row__text span").inner_text() == "3 parts · 2 building · 3 agents"
     assert f.locator("#stop").is_hidden(), "nobody could tell which of them it ends"
     answers(page, studio={"ok": True, "runs": [{**team, "chat": "c2"}], "files": []})

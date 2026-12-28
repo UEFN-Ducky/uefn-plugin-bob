@@ -78,7 +78,8 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .code__field { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .code__bad { position: absolute; top: 8px; left: 0; right: 0; height: var(--line); background: var(--red-dim); }
 #script { position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px 8px 8px 4px; border: 0; border-radius: 0; outline: none; resize: none; background: none; color: var(--fg); font: inherit; line-height: inherit; white-space: pre; tab-size: 2; }
-.problem { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5; display: block; border-color: var(--border); text-align: left; background: var(--card); overflow-wrap: anywhere; }
+/* Top left: the viewer has its agents at the right and its tools at the bottom. */
+.problem { position: absolute; top: 12px; left: 12px; max-width: max(200px, calc(100% - 290px)); z-index: 5; display: block; border-color: var(--border); text-align: left; background: var(--card); overflow-wrap: anywhere; }
 .problem:hover { background: var(--card-hover); }
 .problem b { display: block; }
 .shot { position: absolute; inset: 0; z-index: 6; margin: 0; background: var(--bg); }

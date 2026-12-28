@@ -415,8 +415,8 @@
       || '<div class="none">Nothing built yet</div>');
 
     draw("files", (state.files || []).map((f) => `<div class="row"><button class="dk-nav-item" data-key="${esc(f.path)}" title="${esc(`Show in folder: ${f.path}`)}">${FILE}
-      <span class="row__text"><b>${esc(f.name)}</b><span>${esc(`${size(f.size)} · ${ago(f.at)}`)}</span></span></button></div>`).join("")
-      || '<div class="none">Exported models and pictures show up here</div>');
+      <span class="row__text"><b>${esc(f.name)}</b><span>${esc([size(f.size), ago(f.at), f.project].filter(Boolean).join(" · "))}</span></span></button></div>`).join("")
+      || '<div class="none">The model files of your projects show up here</div>');
 
     const r = run(), share = stage.loaded();
     $("title").textContent = r ? nameOf(r) : "Bob";
@@ -432,7 +432,7 @@
   function parts() {
     const list = stage.parts().sort((a, b) => byName(a.id, b.id));
     $("parts-title").textContent = list.length ? `Parts · ${list.length}` : "Parts";
-    draw("parts", list.slice(0, 400).map((p) => `<button class="dk-nav-item" data-key="${esc(p.id)}" title="${esc(`Show ${p.id}`)}"><span>${esc(p.id)}</span><span>${
+    draw("parts", list.slice(0, 400).map((p) => `<button class="dk-nav-item" data-key="${esc(p.id)}" title="${esc(`Show ${p.id}`)}"><span>${esc(p.id)}</span><span>${p.tool ? `${esc(p.tool)} · ` : ""}${
       p.tris < 1000 ? p.tris : `${(p.tris / 1000).toFixed(p.tris < 10000 ? 1 : 0)}k`}</span></button>`).join("") || '<div class="none">Nothing built yet</div>');
   }
 
