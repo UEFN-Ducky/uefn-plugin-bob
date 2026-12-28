@@ -3,6 +3,7 @@
 
     python scripts/engine_gate.py source OLD NEW    what NEW has that OLD has not (two folders)
     python scripts/engine_gate.py program FILE...   what a built program is able to call
+    python scripts/engine_gate.py root FILE         whether its --root holds: tests/test_engine_root.py, none skipped
 
 A finding is one line, ``BLOCKED <path>:<line> <rule>``, and the exit code is 1. Lines with ``NOTE`` do
 not block: they name what a person should read in the pull request. The gate finds what is written
@@ -12,10 +13,14 @@ openly; it does not replace that reading.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 import unicodedata
+import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -471,6 +476,35 @@ def check_program(path: Path) -> tuple[list[str], int]:
     return list(dict.fromkeys(bad)), count
 
 
+# ---- The folder lock -------------------------------------------------------------------------------
+
+ROOT_TESTS = Path(__file__).resolve().parents[1] / "tests" / "test_engine_root.py"
+# A link to a file needs a right on Windows that few have; the link to a folder is tested there.
+MAY_SKIP = {"test_a_link_to_a_file_is_refused"} if sys.platform == "win32" else set()
+
+
+def skipped(report: Path) -> list[str]:
+    """The tests that did not run, from pytest's XML; an error when it has no tests at all."""
+    cases = list(ET.parse(report).iter("testcase"))
+    if not cases:
+        raise ValueError("no tests ran")
+    return [case.get("name", "") for case in cases if case.find("skipped") is not None]
+
+
+def check_root(program: Path, tests: Path = ROOT_TESTS) -> list[str]:
+    """What is wrong with the ``--root`` of this program."""
+    program = Path(program).resolve()
+    if not program.is_file():
+        return ["no such file"]
+    with tempfile.TemporaryDirectory(prefix="bob-root-") as temp:
+        report = Path(temp) / "report.xml"
+        code = subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider", f"--junitxml={report}", str(tests)],
+                              cwd=tests.parent, env={**os.environ, "BOB_PROGRAM": str(program)}).returncode
+        if code:
+            return [f"the tests of --root failed (pytest {code})"]
+        return [f"{name} was skipped" for name in skipped(report) if name not in MAY_SKIP]
+
+
 def main(args: list[str]) -> int:
     if len(args) == 3 and args[0] == "source":
         found = check_source(Path(args[1]), Path(args[2]))
@@ -490,6 +524,13 @@ def main(args: list[str]) -> int:
             else:
                 print(f"ok {Path(name).name}: {count} libraries")
         return code
+    if len(args) == 2 and args[0] == "root":
+        bad = check_root(Path(args[1]))
+        for text in bad:
+            print(f"BLOCKED {Path(args[1]).name} {text}")
+        if not bad:
+            print(f"ok {Path(args[1]).name}: --root holds")
+        return int(bool(bad))
     print(__doc__)
     return 2
 

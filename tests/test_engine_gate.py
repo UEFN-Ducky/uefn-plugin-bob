@@ -187,6 +187,20 @@ def test_good_programs_pass(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert check(tmp_path, macho(["/usr/lib/libSystem.B.dylib"], ["_read", "_write"])) == []
 
 
+@pytest.mark.parametrize(("code", "bad"), [
+    ("def test_a():\n    import os\n    assert os.environ['BOB_PROGRAM'].endswith('bob')\n", []),
+    ("def test_a():\n    assert False\n", ["the tests of --root failed (pytest 1)"]),
+    ("import pytest\ndef test_a():\n    pytest.skip('no program')\n", ["test_a was skipped"]),
+    ("", ["the tests of --root failed (pytest 5)"]),
+])
+def test_a_skipped_test_of_root_counts_as_failed(tmp_path: Path, code: str, bad: list[str]) -> None:
+    (tmp_path / "bob").write_bytes(b"x")
+    tests = tmp_path / "test_sample_root.py"
+    tests.write_text(code, encoding="utf-8")
+    assert gate.check_root(tmp_path / "bob", tests) == bad
+    assert gate.check_root(tmp_path / "none", tests) == ["no such file"]
+
+
 @pytest.mark.parametrize(("data", "word"), [
     (exe({**GOOD, "ws2_32.dll": ["send"]}), "library ws2_32.dll"),
     (exe({**GOOD, "KERNEL32.dll": ["CreateProcessW"]}), "function CreateProcessW"),

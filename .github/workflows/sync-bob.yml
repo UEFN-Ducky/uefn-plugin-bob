@@ -89,6 +89,12 @@ jobs:
           python3 tools/native/build.py windows
       - name: What the programs can do
         run: python3 scripts/engine_gate.py program scripts/engine/target/bob-linux-x86_64-noavx scripts/engine/target/bob-windows-x86_64.exe
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pytest
+      - name: The folder lock still holds
+        run: python scripts/engine_gate.py root scripts/engine/target/bob-linux-x86_64-noavx
       - name: Results on Linux
         working-directory: scripts/engine
         run: BOB=target/bob-linux-x86_64-noavx python3 tools/native/compare.py make target/same.json
@@ -125,6 +131,12 @@ jobs:
         with:
           name: programs
           path: scripts/engine/target
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install pytest
+      - name: The folder lock still holds
+        run: python scripts/engine_gate.py root scripts/engine/target/bob-windows-x86_64.exe
       - name: Same results as on Linux
         working-directory: scripts/engine
         run: BOB=target/bob-windows-x86_64.exe python tools/native/compare.py check target/same.json
