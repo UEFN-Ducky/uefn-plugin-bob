@@ -162,6 +162,17 @@ def test_a_broken_view_never_fails_a_build(api, monkeypatch):
     assert out["ok"] and out["changed"] == []
 
 
+def test_a_build_shares_its_files_and_goes_on_without_a_big_one(api, monkeypatch):
+    script = MUG + 'sign = box(1) | mat("m", texture="logo.png")\n'
+    pid = projects.save_script("Mug", script)["id"]
+    (projects.folder(pid) / "logo.png").write_bytes(b"logo")
+    assert "notes" not in api.tools["bob_build"](project=pid) and api.data.blobs == {f"files/{pid}/logo.png": b"logo"}
+    monkeypatch.setattr(projects, "MAX_FILE", 5)
+    (projects.folder(pid) / "logo.png").write_bytes(b"bigger logo")
+    out = api.tools["bob_build"](project=pid)
+    assert out["ok"] and "won't have logo.png" in out["notes"][0]
+
+
 def test_leaks_and_loose_pieces_are_told(api):
     api.bob.answer["parts"] = {"a": {**PART, "watertight": False, "components": 3, "open_at": [1, 2, 3]}}
     part = api.tools["bob_build"](project="Mug", script=MUG)["parts"][0]

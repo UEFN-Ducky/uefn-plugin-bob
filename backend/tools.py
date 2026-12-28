@@ -63,7 +63,7 @@ def register(api: Any) -> None:
         its name or id again makes the next version. Give the whole script, or edits: [[old, new], ...] on the
         script it has, each old text found exactly once. Neither: build it as it is. item: what the team builds
         together ("Old town"). Returns each part's faces, watertight, holes, volume and size, Bob's warnings (fix
-        them), and error with its line when the script fails; the last good model then stays in the view."""
+        them), notes about files (which ones teammates won't have), and error with its line when the script fails; the last good model then stays in the view."""
         return _build(project, script, edits, item)
 
     @api.action(name="inspect", label="Check a model file", read=True)
@@ -123,7 +123,9 @@ def _build(project: str, script: str, edits: list | None, item: str) -> dict[str
     view.announce("start", chat=chat, summary=what, item=item, cancel=cancel)
     try:
         with _locks[hash(record["id"]) % len(_locks)]:
-            path = projects.folder(record["id"])
+            path, notes = projects.prepare(record["id"])
+            if notes:
+                out["notes"] = notes
             data = _bob(["eval", "--json", "--scene", "--out", projects.MODEL, projects.SCRIPT], path,
                         cancel=cancel)
             glb = (path / projects.MODEL).read_bytes() if data["ok"] else b""
