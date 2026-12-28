@@ -47,7 +47,7 @@ def register(api: Any) -> None:
     def status() -> dict:
         """Whether Bob is ready on this PC, its version, and which program the person wants for 3D work:
         tool_choice is ask (ask them: Bob, Blender or both), bob, blender or best (you pick what fits the job).
-        blender says whether the Blender plugin is on. Bob downloads itself on the first build."""
+        blender says whether the Blender plugin is on. Bob comes with the plugin: there is nothing to install."""
         return {"ok": True, **engine.status(), "tool_choice": _tool_choice(), "blender": _has_blender()}
 
     @api.action(name="spec", label="Bob's language", read=True)
@@ -96,8 +96,8 @@ def register(api: Any) -> None:
     api.register_pipeline_node("bob.batch", projects._answers(_batch_node))
     api.register_pipeline_node("bob.render", projects._answers(_render_node))
     api.register_panel_rpc("render", render)
-    # Only for the tab: sliders, its first download, and the Cancel of a row.
-    for name, fn in {"values": values, "setup": setup, "cancel_job": cancel_job}.items():
+    # Only for the tab: sliders, and the Cancel of a row.
+    for name, fn in {"values": values, "cancel_job": cancel_job}.items():
         api.register_panel_rpc(name, projects._answers(fn))
 
 
@@ -550,21 +550,6 @@ def cancel_job(job_id: str) -> dict[str, Any]:
     else:  # an agent's process does it: it looks for this file
         _cancel_file(m[1]).touch()
     return {"ok": True}
-
-
-def setup() -> dict[str, Any]:
-    """Downloads Bob now. {ready, version}, or ``running`` when it takes longer."""
-    now = engine.status()
-    if now["ready"]:
-        return {"ok": True, "ready": True, "version": now["version"]}
-    if not now["supported"]:
-        raise ValueError(now["detail"])
-
-    def work(job: _Job) -> dict[str, Any]:
-        engine.ensure(job.progress, job.cancel)
-        return {"ok": True, "ready": True, "version": now["version"]}
-
-    return _work("setup", "Setting up Bob", now["version"], work, PANEL_WAIT_S)
 
 
 # --------------------------------------------------------------------------- the small ones

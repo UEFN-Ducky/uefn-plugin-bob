@@ -1,13 +1,13 @@
 """The program is checked before it starts, and every run ends: by itself, by time, by memory or by cancel.
 
-Python plays Bob here, so nothing is downloaded.
+Python plays Bob here.
 """
 
 from __future__ import annotations
 
 import hashlib
 import importlib.util
-import io
+import json
 import subprocess
 import sys
 import threading
@@ -34,22 +34,17 @@ PROGRAM = b"the program"
 
 
 @pytest.fixture
-def store(engine, monkeypatch):
-    """A release with one program; ``store["data"]`` is what the server sends."""
+def packed(engine, monkeypatch, tmp_path):
+    """A plugin that came with one program, in ``packed["file"]``."""
     entry = {"file": "bob.exe", "size": len(PROGRAM), "sha256": hashlib.sha256(PROGRAM).hexdigest()}
-    config = {"version": "9.9", "release": "https://example.invalid/", "root_option": False,
-              "programs": {"windows-x64": entry}}
-    served = {"data": PROGRAM, "asked": 0, "config": config}
-
-    def urlopen(url, timeout):
-        served["asked"] += 1
-        assert url == "https://example.invalid/bob.exe"
-        return io.BytesIO(served["data"])
-
+    config = {"version": "9.9", "root_option": False, "programs": {"windows-x64": entry}}
+    file = tmp_path / "plugin" / "programs" / "bob.exe"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(PROGRAM)
     monkeypatch.setattr(engine, "_config", lambda: config)
     monkeypatch.setattr(engine, "_platform", lambda: ("windows-x64", ""))
-    monkeypatch.setattr(engine.urllib.request, "urlopen", urlopen)
-    return served
+    monkeypatch.setattr(engine, "_packed", lambda entry: file)
+    return {"file": file, "config": config}
 
 
 def _python(engine, tmp_path, code: str, **more):
@@ -57,46 +52,62 @@ def _python(engine, tmp_path, code: str, **more):
     return engine._execute([sys._base_executable, "-I", "-c", code], tmp_path, **more)
 
 
-# -- download --------------------------------------------------------------------------------
+# -- the program that comes with the plugin --------------------------------------------------
 
 
-def test_downloads_once_and_reports(engine, store):
-    assert engine.status() == {"ready": False, "version": "9.9", "supported": True, "detail": "Bob isn't downloaded yet"}
-    heard = []
-    path = engine.ensure(lambda text, pct: heard.append(pct))
-    assert path.read_bytes() == PROGRAM and heard[-1] == 100
-    assert engine.ensure() == path and store["asked"] == 1
-    assert engine.status()["ready"] is True
+def test_the_plugin_comes_with_a_checked_bob_for_every_system(engine):
+    rows = json.loads((HERE / "engine.json").read_text(encoding="utf-8"))["programs"].values()
+    assert sorted(p.name for p in (HERE / "programs").iterdir()) == sorted(r["file"] for r in rows) and len(rows) == 5
+    for row in rows:
+        data = engine._packed(row).read_bytes()
+        assert (len(data), hashlib.sha256(data).hexdigest()) == (row["size"], row["sha256"]), row["file"]
 
 
-@pytest.mark.parametrize("data", [b"another one", PROGRAM + b"and more", b"cut"])
-def test_a_wrong_download_is_refused_and_leaves_nothing(engine, store, tmp_path, data):
-    store["data"] = data
-    with pytest.raises(RuntimeError, match="SHA-256"):
+def test_the_first_start_takes_the_program_out_of_the_plugin(engine, packed, tmp_path):
+    assert engine.status() == {"ready": True, "version": "9.9", "supported": True, "detail": ""}
+    path = engine.ensure()
+    assert path.read_bytes() == PROGRAM and path.is_relative_to(tmp_path / "tools")
+    assert sys.platform == "win32" or path.stat().st_mode & 0o777 == 0o755
+    packed["file"].unlink()
+    assert engine.ensure() == path and engine.status()["ready"], "it is taken out once"
+
+
+@pytest.mark.parametrize("data", [b"another one", PROGRAM + b"and more", b"cut", None])
+def test_a_damaged_plugin_is_refused_and_leaves_nothing(engine, packed, tmp_path, data):
+    packed["file"].unlink() if data is None else packed["file"].write_bytes(data)
+    with pytest.raises(RuntimeError, match="Install the plugin again"):
         engine.ensure()
-    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert not [p for p in (tmp_path / "tools").rglob("*") if p.is_file()]
+    assert engine.status()["ready"] is (data == b"another one"), "its size alone can't tell"
 
 
-def test_a_program_that_was_changed_on_the_disk_never_starts(engine, store):
+def test_a_program_that_was_changed_on_the_disk_never_starts(engine, packed):
     path = engine.ensure()
     path.write_bytes(b"THE PROGRAM")  # as long as the right one
-    assert engine.ensure().read_bytes() == PROGRAM and store["asked"] == 2
+    assert engine.ensure().read_bytes() == PROGRAM
 
 
-def test_an_update_removes_the_old_program(engine, store):
+def test_an_update_removes_the_old_program(engine, packed):
     old = engine.ensure()
-    store["data"] = b"newer"
-    store["config"]["programs"]["windows-x64"].update(size=5, sha256=hashlib.sha256(b"newer").hexdigest())
+    packed["file"].write_bytes(b"newer")
+    packed["config"]["programs"]["windows-x64"].update(size=5, sha256=hashlib.sha256(b"newer").hexdigest())
     assert engine.ensure().read_bytes() == b"newer" and not old.exists()
 
 
-def test_a_cancelled_download_leaves_nothing(engine, store, tmp_path):
+def test_another_process_that_was_first_is_no_error(engine, packed, monkeypatch):
+    def taken(part, dest):  # Windows doesn't replace a program that runs
+        Path(dest).write_bytes(PROGRAM)
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(engine.os, "replace", taken)
+    path = engine.ensure()
+    assert [p.name for p in path.parent.iterdir()] == ["bob.exe"]
+
+
+def test_a_run_that_was_cancelled_before_it_began(engine, packed, tmp_path):
     cancel = threading.Event()
     cancel.set()
-    with pytest.raises(engine.Cancelled):
-        engine.ensure(cancel=cancel)
     assert engine.run(["version"], tmp_path, cancel=cancel).stopped == "cancel"
-    assert not [p for p in tmp_path.rglob("*") if p.is_file()]
 
 
 @pytest.mark.parametrize(("system", "machine", "avx2", "key"), [
@@ -160,7 +171,7 @@ def test_cancel_and_unload_leave_no_process(engine, tmp_path, monkeypatch, how):
         return started[-1]
 
     monkeypatch.setattr(engine, "_config", lambda: {"root_option": False})
-    monkeypatch.setattr(engine, "_ensure", lambda progress, stopped: Path(sys._base_executable))
+    monkeypatch.setattr(engine, "ensure", lambda: Path(sys._base_executable))
     monkeypatch.setattr(engine.subprocess, "Popen", popen)
     cancel, got = threading.Event(), []
     t = threading.Thread(target=lambda: got.append(
@@ -189,7 +200,7 @@ def test_two_renders_at_once(engine, tmp_path, monkeypatch):
         return engine.Result(0, "", "", 0.1)
 
     monkeypatch.setattr(engine, "_config", lambda: {"root_option": False})
-    monkeypatch.setattr(engine, "_ensure", lambda progress, stopped: Path("bob"))
+    monkeypatch.setattr(engine, "ensure", lambda: Path("bob"))
     monkeypatch.setattr(engine, "_execute", execute)
     for args, limit in ((["eval", "main.pipe", "--render", "out/a.PNG"], 2), (["eval", "main.pipe"], 5)):
         most = 0
@@ -227,7 +238,7 @@ def test_run_checks_the_script_wherever_it_comes_from(engine, tmp_path, monkeypa
     """Here, or by Bob itself when it knows ``--root``."""
     seen = []
     monkeypatch.setattr(engine, "_config", lambda: {"root_option": root})
-    monkeypatch.setattr(engine, "_ensure", lambda progress, stopped: Path("bob"))
+    monkeypatch.setattr(engine, "ensure", lambda: Path("bob"))
     monkeypatch.setattr(engine, "_execute", lambda command, cwd, **kw: seen.append(command) or engine.Result(0, "", "", 0))
     bad = 'load("../x.stl")'
     (tmp_path / "main.pipe").write_text(bad, encoding="utf-8")
@@ -246,7 +257,7 @@ def test_run_checks_the_script_wherever_it_comes_from(engine, tmp_path, monkeypa
 def test_with_root_bob_checks_and_whole_paths_become_relative(engine, tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(engine, "_config", lambda: {"root_option": True})
-    monkeypatch.setattr(engine, "_ensure", lambda progress, stopped: Path("bob"))
+    monkeypatch.setattr(engine, "ensure", lambda: Path("bob"))
     monkeypatch.setattr(engine, "_execute", lambda command, cwd, **kw: seen.append(command) or engine.Result(0, "", "", 0))
     engine.run(["inspect", str(tmp_path / "out" / "a.glb")], tmp_path, stdin='load("../x.stl")')
     assert seen == [["bob", "inspect", "out/a.glb", "--root", "."]]

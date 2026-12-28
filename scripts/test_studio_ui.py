@@ -176,44 +176,27 @@ def push(page, **event) -> None:
     page.evaluate("e => window.push(e)", event)
 
 
-# ------------------------------------------------------------------- first start
-def test_the_first_start_has_one_button_shows_progress_and_opens_the_tab(tab) -> None:
-    # A long download answers "running", and the same call again waits on.
-    page, f = tab(status={"ok": True, "ready": False, "supported": True, "detail": "Bob isn't set up yet"},
-                  setup="() => new Promise((done) => { window.answer = done; })")
-    assert f.locator("#tabs").is_hidden()
-    f.locator("#set-up").click()
-    f.locator("#setup", has_text="Starting").wait_for()
-    push(page, type="background_job", id="plugin:bob:setup", phase="working", percent=40, detail="Downloading Bob")
-    f.locator("#setup [role=progressbar][aria-valuenow='40']").wait_for()
-    push(page, type="background_job", id="plugin:other:setup", phase="working", percent=90, detail="not ours")
-    page.evaluate("window.answer({ok: true, running: true, job_id: 'plugin:bob:setup'})")
-    page.wait_for_timeout(200)
-    assert len(calls(page, "setup")) == 2 and "Downloading Bob" in f.locator("#setup").inner_text()
-    answers(page, status={"ok": True, "ready": True})
-    page.evaluate("window.answer({ok: true, ready: true})")
+# ------------------------------------------------------------------------- start
+def test_the_tab_opens_on_builds_without_a_setup(tab) -> None:
+    page, f = tab()
     f.locator("#builds").wait_for()
-    assert f.locator("#setup").is_hidden() and f.locator("#tab-builds").get_attribute("aria-selected") == "true"
+    assert f.locator("#gate").is_hidden() and f.locator("#tab-builds").get_attribute("aria-selected") == "true"
+    assert not calls(page, "setup")
 
 
-def test_a_setup_that_fails_or_is_cancelled_can_be_tried_again(tab) -> None:
-    page, f = tab(status={"ok": True, "ready": False, "supported": True}, setup={"ok": False, "error": "The download didn't match"})
-    f.locator("#set-up").click()
-    f.locator("#setup [role=alert]", has_text="didn't match").wait_for()
-    answers(page, setup="() => new Promise((done) => { window.answer = done; })")
-    f.locator("#set-up").click()
-    page.wait_for_timeout(200)
-    f.locator("#set-up-cancel").click()
-    f.locator("#set-up").wait_for()
-    page.evaluate("window.answer({ok: false, error: 'Cancelled.'})")
-    page.wait_for_timeout(200)
-    assert calls(page, "cancel_job") == [{"job_id": "plugin:bob:setup"}] and f.locator("#setup [role=alert]").count() == 0
+def test_a_backend_that_does_not_answer_can_be_asked_again(tab) -> None:
+    page, f = tab(status={"ok": False, "error": "The plugin is starting"})
+    f.locator("#gate", has_text="The plugin is starting").wait_for()
+    answers(page, status={"ok": True, "ready": True})
+    f.locator("#again").click()
+    f.locator("#builds").wait_for()
+    assert f.locator("#gate").is_hidden()
 
 
 def test_a_pc_that_cannot_run_bob_says_why(tab) -> None:
     _, f = tab(status={"ok": True, "ready": False, "supported": False, "detail": "There is no Bob for Linux on ARM"})
-    f.locator("#setup", has_text="no Bob for Linux on ARM").wait_for()
-    assert f.locator("#setup button").count() == 0
+    f.locator("#gate", has_text="no Bob for Linux on ARM").wait_for()
+    assert f.locator("#gate button").count() == 0
 
 
 # ------------------------------------------------------------------------ builds

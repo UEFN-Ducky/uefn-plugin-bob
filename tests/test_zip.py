@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import zipfile
 from pathlib import Path
 
@@ -14,7 +16,14 @@ def test_the_zip_holds_the_plugin_only(tmp_path, monkeypatch) -> None:
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)
     monkeypatch.setattr(build, "OUT_DIR", tmp_path)
-    names = zipfile.ZipFile(build.build_zip()).namelist()
+    packed = zipfile.ZipFile(build.build_zip())
+    names = packed.namelist()
     assert {"plugin.json", "LICENSE", "THIRD_PARTY.md", "backend/engine.json"} <= set(names)
     assert {n.split("/")[0] for n in names if "/" in n} == {"assets", "backend", "skills", "ui"}
     assert not [n for n in names if n.split("/")[-1].startswith(("test_", "."))]
+    # Bob for every system, exactly as the plugin will check them.
+    rows = json.loads(packed.read("backend/engine.json"))["programs"].values()
+    assert {n for n in names if n.startswith("backend/programs/")} == {f"backend/programs/{r['file']}" for r in rows} and len(rows) == 5
+    for row in rows:
+        data = packed.read(f"backend/programs/{row['file']}")
+        assert (len(data), hashlib.sha256(data).hexdigest()) == (row["size"], row["sha256"])

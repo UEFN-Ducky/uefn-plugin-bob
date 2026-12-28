@@ -325,25 +325,6 @@ def test_values_of_a_set_as_bob_writes_them():
         "w=2;on=true;look='a \"b\";c';at=(1,2.5);way=[(0,0),(1,1)]"
 
 
-def test_setup_downloads_once_and_tells_why_not(api, monkeypatch):
-    assert api.rpc["setup"]() == {"ok": True, "ready": True, "version": "1.3.3"}
-    now = {"ready": False, "version": "1.3.3", "supported": True, "detail": ""}
-    monkeypatch.setattr(engine, "status", lambda: now)
-    asked = []
-
-    def ensure(progress, cancel):
-        progress("Downloading Bob", 40.0)
-        asked.append(cancel)
-        if len(asked) == 1:
-            raise RuntimeError("no network")
-
-    monkeypatch.setattr(engine, "ensure", ensure)
-    assert api.rpc["setup"]() == {"ok": False, "error": "no network"}
-    assert api.rpc["setup"]()["ready"] and len(asked) == 2
-    now.update(supported=False, detail="Bob isn't available for Linux on ARM")
-    assert api.rpc["setup"]() == {"ok": False, "error": "Bob isn't available for Linux on ARM"}
-
-
 def test_the_workflow_nodes_fill_their_pins(api):
     nodes = json.loads((Path(tools.__file__).parent.parent / "plugin.json").read_text(encoding="utf-8"))["contributes"]["automations"]["nodes"]
     pins = {n["id"]: {p["id"] for p in n["outputs"]} for n in nodes}

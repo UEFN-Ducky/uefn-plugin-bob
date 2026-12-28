@@ -1,13 +1,11 @@
 """The Bob skill: layout, frontmatter, every ```pipe block builds clean with the pinned Bob, and the
 Bob-or-Blender table is the same in both plugins.
 
-Bob comes from ``BOB_EXE`` or, when that is not set, from ``backend/engine.json`` (downloaded once into
-the temp folder and checked by SHA-256).
+Bob comes from ``BOB_EXE`` or, when that is not set, from ``backend/programs`` (run from the temp folder).
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import platform
@@ -15,7 +13,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 
 import pytest
@@ -140,16 +137,10 @@ def _bob_exe() -> Path:
     else:
         key = "linux-x64"
     program = engine["programs"][key]
-    target = Path(tempfile.gettempdir()) / "bob-skill-tests" / engine["version"] / program["file"]
-    if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != program["sha256"]:
+    target = Path(tempfile.gettempdir()) / "bob-skill-tests" / program["sha256"][:16] / program["file"]
+    if not target.is_file():
         target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with urllib.request.urlopen(engine["release"] + program["file"], timeout=120) as r:
-                data = r.read()
-        except OSError as e:
-            pytest.skip(f"Bob cannot be downloaded: {e}")
-        assert hashlib.sha256(data).hexdigest() == program["sha256"], "Bob program does not match engine.json"
-        target.write_bytes(data)
+        target.write_bytes((ROOT / "backend" / "programs" / program["file"]).read_bytes())
         target.chmod(0o755)
     return target
 

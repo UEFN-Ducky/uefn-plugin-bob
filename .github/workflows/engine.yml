@@ -1,5 +1,6 @@
 # Builds our Bob from scripts/engine for five systems, checks that all give the same results and can do nothing
-# they should not, publishes them as release engine-<version>-d<n> and writes backend/engine.json.
+# they should not, publishes them as release engine-<version>-d<n> and puts them into the plugin: backend/programs
+# and backend/engine.json, in one commit.
 # All five or none: the release is made only after every program has passed.
 name: engine
 
@@ -217,13 +218,13 @@ jobs:
           set -euo pipefail
           (cd "$RUNNER_TEMP/programs" && sha256sum -- * > ../SHA256SUMS)
           cat > "$RUNNER_TEMP/notes.md" <<EOF
-          Bob $VERSION, built from \`scripts/engine\` at $GITHUB_SHA. The plugin downloads these programs by itself.
+          Bob $VERSION, built from \`scripts/engine\` at $GITHUB_SHA. The plugin comes with these programs.
 
           Bob is made by its authors at https://github.com/Bndrwe/bob (MIT). This build has our changes and is not theirs.
           To check a file: \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`
           EOF
           gh release create "$TAG" "$RUNNER_TEMP"/programs/* "$RUNNER_TEMP/SHA256SUMS" --target "$TARGET" --title "Bob $VERSION (${TAG##*-})" --notes-file "$RUNNER_TEMP/notes.md"
-      - name: Point the plugin at the release
+      - name: Put the programs into the plugin
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -232,13 +233,15 @@ jobs:
             git fetch --quiet origin main
             git checkout --quiet --detach origin/main
             cp "$RUNNER_TEMP/engine.json" backend/engine.json
-            git add backend/engine.json
+            rm -rf backend/programs
+            cp -r "$RUNNER_TEMP/programs" backend/programs
+            git add --all backend/engine.json backend/programs
             git commit --quiet --message "Use the programs of $TAG"
             if git push origin HEAD:main; then
-              echo "Released $TAG and wrote backend/engine.json" >> "$GITHUB_STEP_SUMMARY"
+              echo "Released $TAG and put its programs into the plugin" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 5
           done
-          echo "::error::$TAG is released, but backend/engine.json could not be pushed."
+          echo "::error::$TAG is released, but its programs could not be pushed into the plugin."
           exit 1

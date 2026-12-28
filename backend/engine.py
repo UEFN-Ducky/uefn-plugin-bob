@@ -1,7 +1,7 @@
-"""Bob's program: downloaded once, checked by SHA-256, and run with limits.
+"""Bob's program: it comes with the plugin, is checked by SHA-256, and is run with limits.
 
-``engine.json`` names the version and, per platform, file, URL, size and SHA-256. Nothing else is
-ever started. A script never gets more than its project folder, its time and its memory.
+``programs/`` holds one per platform; ``engine.json`` names the version and each one's file, size and
+SHA-256. Nothing else is ever started. A script never gets more than its project folder, its time and its memory.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -32,12 +31,8 @@ _PICTURE = re.compile(r"(?:.*\.)?(?:png|gif|y4m)", re.IGNORECASE | re.DOTALL)
 
 _renders = threading.BoundedSemaphore(2)
 _install = threading.Lock()
-_going: set[threading.Event] = set()  # one per run or download; setting it ends that one
+_going: set[threading.Event] = set()  # one per run; setting it ends that one
 _going_lock = threading.Lock()
-
-
-class Cancelled(RuntimeError):
-    """The person cancelled the download."""
 
 
 class ScriptRefused(RuntimeError):
@@ -111,22 +106,25 @@ def _program(config: dict[str, Any]) -> tuple[dict[str, Any], Path]:
     return entry, _home() / entry["sha256"][:16] / entry["file"]
 
 
+def _packed(entry: dict[str, Any]) -> Path:
+    """The program as it came with the plugin. It never runs there: a zip loses the mark of a program,
+    and an update moves the plugin's folder."""
+    return Path(__file__).with_name("programs") / entry["file"]
+
+
 def status() -> dict[str, Any]:
-    """{ready, version, supported, detail}. Cheap: never downloads, never starts Bob."""
+    """{ready, version, supported, detail}. Cheap: never copies, never starts Bob."""
     config = _config()
     row = {"ready": False, "version": config["version"], "supported": False, "detail": ""}
     try:
         entry, path = _program(config)
     except RuntimeError as exc:
         return {**row, "detail": str(exc)}
-    try:
-        ready = path.stat().st_size == entry["size"]
-    except OSError:
-        ready = False
-    return {**row, "supported": True, "ready": ready, "detail": "" if ready else "Bob isn't downloaded yet"}
+    ready = any(p.is_file() and p.stat().st_size == entry["size"] for p in (path, _packed(entry)))
+    return {**row, "supported": True, "ready": ready, "detail": "" if ready else _DAMAGED}
 
 
-# -- download --------------------------------------------------------------------------------
+_DAMAGED = "Bob's program is missing or damaged in this plugin. Install the plugin again"
 
 
 @contextmanager
@@ -149,51 +147,37 @@ def _is_program(path: Path, sha256: str) -> bool:
         return False
 
 
-def _fetch(url: str, dest: Path, entry: dict[str, Any], progress: Callable[[str, float | None], None] | None,
-           stopped: Callable[[], bool]) -> None:
-    if not url.startswith("https://"):
-        raise RuntimeError("Bob is only downloaded over https")
+def _unpack(entry: dict[str, Any], dest: Path) -> None:
+    try:
+        data = _packed(entry).read_bytes()
+    except OSError as exc:
+        raise RuntimeError(_DAMAGED) from exc
+    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        raise RuntimeError(_DAMAGED)
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(f"{dest.name}.{os.getpid()}.part")
-    size, got, digest = entry["size"], 0, hashlib.sha256()
     try:
-        with urllib.request.urlopen(url, timeout=60) as resp, open(part, "wb") as out:  # noqa: S310 - https only
-            while got <= size:
-                if stopped():
-                    raise Cancelled("The download of Bob was cancelled")
-                chunk = resp.read(64 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-                digest.update(chunk)
-                got += len(chunk)
-                if progress:
-                    progress("Downloading Bob", min(100.0, 100 * got / size))
-        if got != size or digest.hexdigest() != entry["sha256"]:
-            raise RuntimeError("The download of Bob didn't match its published SHA-256, so it was thrown away")
+        part.write_bytes(data)
         part.chmod(0o755)
         os.replace(part, dest)
+    except OSError:
+        if not _is_program(dest, entry["sha256"]):  # else another process was first and runs it already
+            raise
     finally:
         part.unlink(missing_ok=True)
 
 
-def _ensure(progress: Callable[[str, float | None], None] | None, stopped: Callable[[], bool]) -> Path:
-    config = _config()
-    entry, path = _program(config)
+def ensure() -> Path:
+    """The checked program, taken out of the plugin first when it is not there."""
+    entry, path = _program(_config())
     with _install:
         # A millisecond for 1.3 MB, so it is checked before every start and not only the first.
         if not _is_program(path, entry["sha256"]):
-            _fetch(config["release"] + entry["file"], path, entry, progress, stopped)
+            _unpack(entry, path)
             for old in path.parent.parent.iterdir():
                 if old != path.parent:
                     shutil.rmtree(old, ignore_errors=True)
     return path
-
-
-def ensure(progress: Callable[[str, float | None], None] | None = None, cancel: threading.Event | None = None) -> Path:
-    """The checked program, downloaded first when it is missing."""
-    with _until(cancel) as stopped:
-        return _ensure(progress, stopped)
 
 
 # -- what a script may name ------------------------------------------------------------------
@@ -416,10 +400,7 @@ def run(args: list[str], cwd: Path, *, stdin: str = "", timeout_s: float = BUILD
         _check_args(args, cwd, stdin)
     draws = bool(args) and (args[0] == "render" or any(_PICTURE.fullmatch(a) for a in args))
     with _until(cancel) as stopped:
-        try:
-            program = _ensure(None, stopped)
-        except Cancelled:
-            return Result(1, "", "", 0.0, "cancel")
+        program = ensure()
         while draws and not _renders.acquire(timeout=0.1):
             if stopped():
                 return Result(1, "", "", 0.0, "cancel")

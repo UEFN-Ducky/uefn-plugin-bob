@@ -7,7 +7,7 @@
   "min_app_version": "1.2.555",
   "default_enabled": false,
   "data_sharing": true,
-  "data_local": ["device.", "setup.", "tab."],
+  "data_local": ["device.", "tab."],
   "data_locks": {"project.": "auto", "pictures/": "none", "files/": "none"},
   "secret_keys": [],
   "contributes": {

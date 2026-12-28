@@ -1,6 +1,6 @@
 /**
- * The Bob tab (the header button): what the whole page shares (window.BobTab), the one Set up
- * button, and Builds: who is building now, a 3D view of the picked build, its parts and files.
+ * The Bob tab (the header button): what the whole page shares (window.BobTab), and Builds: who is
+ * building now, a 3D view of the picked build, its parts and files.
  * projects.js and editor.js add the Projects tab.
  */
 (function () {
@@ -312,24 +312,10 @@
   };
   window.addEventListener("ducky-live-goto", (e) => { if (ready) goTo(e.detail?.view); });
 
-  // ------------------------------------------------------------- first start
-  let settingUp = false;
-
+  // ------------------------------------------------------------------- start
   function gate(html) {
-    $("setup").innerHTML = html;
-    $("setup").hidden = false;
-  }
-
-  function offer(problem) {
-    gate(`<div class="dk-empty__title">Set up Bob</div>
-      <p>Bob is a small program that builds 3D models from short scripts. Ducky downloads it once and checks it before it runs.</p>
-      ${problem ? `<div class="dk-error" role="alert">${esc(problem)}</div>` : ""}
-      <button class="dk-btn dk-btn--primary" id="set-up">Set up</button>`);
-  }
-
-  function working(job) {
-    gate(`<div class="dk-empty__title">Setting up Bob</div><p>${esc(job.detail || "Starting")}</p>${progressBar(job.percent)}
-      <button class="dk-btn dk-btn--secondary" id="set-up-cancel">Cancel</button>`);
+    $("gate").innerHTML = html;
+    $("gate").hidden = false;
   }
 
   async function check() {
@@ -337,41 +323,18 @@
     try {
       now = await rpc("status");
     } catch (err) {
-      return gate(`<div class="dk-empty__title">Bob didn't answer</div><p>${esc(err.message)}</p><button class="dk-btn dk-btn--secondary" id="set-up-again">Try again</button>`);
+      return gate(`<div class="dk-empty__title">Bob didn't answer</div><p>${esc(err.message)}</p><button class="dk-btn dk-btn--secondary" id="again">Try again</button>`);
     }
     if (now.ready) return enter();
-    if (now.supported === false) return gate(`<div class="dk-empty__title">Bob doesn't run on this PC</div><p>${esc(now.detail)}</p>`);
-    offer();
+    gate(`<div class="dk-empty__title">Bob doesn't run on this PC</div><p>${esc(now.detail)}</p>`);
   }
 
-  async function setUp() {
-    settingUp = true;
-    working({});
-    try {
-      await finish("setup", {}, () => settingUp);
-      if (settingUp) await check();
-    } catch (err) {
-      if (settingUp) offer(err.message);
-    }
-    settingUp = false;
-  }
-
-  onJob((job) => { if (settingUp && job.id === `${JOB}setup`) working(job); });
-
-  $("setup").onclick = (e) => {
-    if (e.target.id === "set-up") setUp();
-    if (e.target.id === "set-up-again") check();
-    if (e.target.id === "set-up-cancel") {
-      rpc("cancel_job", { job_id: `${JOB}setup` }).catch(fail);
-      settingUp = false;
-      offer();
-    }
-  };
+  $("gate").onclick = (e) => { if (e.target.id === "again") check(); };
 
   async function enter() {
     if (ready) return;
     ready = true;
-    $("setup").hidden = true;
+    $("gate").hidden = true;
     $("tabs").hidden = false;
     show("builds");
     const last = await call("prefs.get", { id: "screen" }).catch(() => null);

@@ -43,8 +43,9 @@ edits. Mixed models use both, under the same item name.
 
 ## Safe by design
 
-Bob's program is downloaded once from this project's pinned release, its SHA-256 is checked, and it is run with a time
-limit, a memory cap and no access outside the project's folder. Nothing else is ever started.
+Bob's program comes with the plugin, so it works at once and without internet. Its SHA-256 is checked before every start,
+and it is run with a time limit, a memory cap and no access outside the project's folder. Nothing else is ever started.
+The same programs are in this repository's releases, with a proof of how they were built.
 
 ## Updates
 
@@ -56,6 +57,7 @@ approve the update.
 | Path | What |
 |---|---|
 | `backend/` | The plugin: engine runner, projects, tools, exports and the 3D view's data |
+| `backend/programs/` | Our builds of Bob, one per system, made from `scripts/engine/` by the `engine` workflow |
 | `ui/` | The Bob tab, the "Watch in 3D" button and the bundled viewer |
 | `skills/` | What agents read before they model |
 | `assets/` | The icon, made from Bob's logo |
@@ -68,7 +70,7 @@ approve the update.
 python -m pytest tests/test_skills.py
 ```
 
-The skill tests build every ```` ```pipe ```` block of the skills with the pinned Bob (downloaded into the temp folder
-and checked against `backend/engine.json`, or the program named in `BOB_EXE`): no error, no warning.
+The skill tests build every ```` ```pipe ```` block of the skills with the Bob in `backend/programs/`
+(or the program named in `BOB_EXE`): no error, no warning.
 
 Bob is made by Bndrwe and contributors and is MIT licensed, like this plugin. See `THIRD_PARTY.md`.

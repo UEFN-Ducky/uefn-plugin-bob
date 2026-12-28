@@ -1,6 +1,6 @@
 """The whole plugin on one host with the real Bob: build, change, draw, compare, go back, and a team in one view.
 
-``BOB_PROGRAM`` (ours, with ``--root``) or ``BOB_EXE`` names the program.
+The program is the one that comes with the plugin, or the one that ``BOB_PROGRAM`` or ``BOB_EXE`` names.
 """
 
 from __future__ import annotations
@@ -33,7 +33,10 @@ mug = cyl(width / 2, height) | shell(0.004) | mat("ceramic")
 def host(tmp_path, monkeypatch):
     named = os.environ.get("BOB_PROGRAM") or os.environ.get("BOB_EXE")
     if not named:
-        pytest.skip("BOB_PROGRAM and BOB_EXE name no Bob")
+        key, why = engine._platform()
+        if not key:
+            pytest.skip(why)
+        named = engine._packed(engine._config()["programs"][key])
     program = Path(named).resolve().read_bytes()
     entry = {"file": "bob.exe" if sys.platform == "win32" else "bob", "size": len(program),
              "sha256": hashlib.sha256(program).hexdigest()}
