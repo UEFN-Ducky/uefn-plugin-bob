@@ -194,6 +194,17 @@ jobs:
           set -euo pipefail
           [ "$(find "$RUNNER_TEMP/programs" -type f | wc -l)" = 5 ]
           python3 scripts/engine_gate.py program "$RUNNER_TEMP"/programs/*
+      # GitHub lets this token tag no commit whose workflows differ from those of main, so the tag goes on main as it
+      # is now. That is right only while main still has the source that was built.
+      - name: Is this still the source on main
+        run: |
+          set -euo pipefail
+          git fetch --quiet --depth=1 origin main
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- scripts/engine/src scripts/engine/heap scripts/engine/kernel scripts/engine/tools; then
+            echo "::error::main has newer source by now, so these programs are not released. The run for that source releases its own."
+            exit 1
+          fi
+          echo "TARGET=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
       - name: Tag and engine.json
         run: |
           set -euo pipefail
@@ -218,7 +229,7 @@ jobs:
           Bob is made by its authors at https://github.com/Bndrwe/bob (MIT). This build has our changes and is not theirs.
           To check a file: \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`
           EOF
-          gh release create "$TAG" "$RUNNER_TEMP"/programs/* "$RUNNER_TEMP/SHA256SUMS" --target "$GITHUB_SHA" --title "Bob $VERSION (${TAG##*-})" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$RUNNER_TEMP"/programs/* "$RUNNER_TEMP/SHA256SUMS" --target "$TARGET" --title "Bob $VERSION (${TAG##*-})" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Point the plugin at the release
         run: |
           set -euo pipefail
