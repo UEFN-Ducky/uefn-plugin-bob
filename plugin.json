@@ -3,16 +3,19 @@
   "kind": "plugin",
   "version": "0.1.0",
   "label": "Bob",
-  "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN.",
+  "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN or Blender.",
   "min_app_version": "1.2.357",
   "default_enabled": false,
   "data_sharing": true,
+  "data_local": ["device.", "setup.", "tab."],
+  "data_locks": {"project.": "auto", "pictures/": "none"},
   "secret_keys": [],
   "contributes": {
     "agent.tools": {
       "category": "bob",
-      "intent_pattern": "\\b(bob|3d\\s*model|mesh|glb|stl|render|cad)\\b",
-      "plan_tools": ["bob_status", "bob_spec", "bob_inspect"]
+      "intent_pattern": "\\b(bob|3d\\s*model|mesh|glb|stl|3mf|render|cad|3d\\s*print)\\b",
+      "plan_tools": ["bob_live_view", "bob_status", "bob_spec", "bob_inspect", "bob_projects", "bob_project"],
+      "destructive_tools": ["bob_project_delete", "bob_project_restore"]
     },
     "ui.panels": [
       {"id": "studio", "title": "Bob", "icon": "assets/icon.png", "entry": "ui/index.html"}
@@ -20,9 +23,224 @@
     "header.buttons": [
       {"id": "studio", "title": "Bob", "icon": "assets/icon.png", "action": "panel:studio", "order": 56}
     ],
+    "settings.tabs": [
+      {"id": "Bob", "label": "Bob", "icon": "assets/icon.png", "ui": "sections"}
+    ],
+    "settings.sections": [
+      {
+        "tab": "Bob",
+        "id": "live",
+        "title": "Live view",
+        "order": 10,
+        "properties": [
+          {"id": "live_button", "type": "boolean", "label": "Watch in 3D button above chats that use Bob", "default": true},
+          {"id": "live_auto_open", "type": "boolean", "label": "Open the 3D view by itself when a ducky starts building", "default": false}
+        ]
+      },
+      {
+        "tab": "Bob",
+        "id": "tools",
+        "title": "Bob or Blender",
+        "order": 20,
+        "description": "Which program agents use for a 3D job when both are installed. Bob builds solid parts, props, buildings and variants in milliseconds. Blender sculpts, simulates cloth and takes hand edits.",
+        "properties": [
+          {
+            "id": "tool_choice",
+            "type": "select",
+            "label": "Agents use",
+            "default": "ask",
+            "options": [
+              {"value": "ask", "label": "Ask me once per job (Bob, Blender or both)"},
+              {"value": "bob", "label": "Always Bob"},
+              {"value": "blender", "label": "Always Blender"},
+              {"value": "best", "label": "Let the agent choose the best one"}
+            ]
+          }
+        ]
+      }
+    ],
     "shell.boot": [
       {"entry": "ui/boot.js"}
-    ]
+    ],
+    "automations": {
+      "nodes": [
+        {
+          "id": "bob.build",
+          "label": "Build a model",
+          "group": "Bob",
+          "description": "Builds a Bob script into a project and checks every part.",
+          "inputs": [
+            {"id": "script", "label": "Script", "type": "text", "required": true},
+            {"id": "project", "label": "Project", "type": "text"},
+            {"id": "item", "label": "Item (title of the 3D view)", "type": "text"}
+          ],
+          "outputs": [
+            {"id": "ok", "label": "Built without errors", "type": "boolean"},
+            {"id": "project", "label": "Project", "type": "text"},
+            {"id": "parts", "label": "Parts and checks", "type": "json"},
+            {"id": "warnings", "label": "Warnings", "type": "json"},
+            {"id": "text", "label": "Summary", "type": "text"}
+          ]
+        },
+        {
+          "id": "bob.batch",
+          "label": "Build many variants",
+          "group": "Bob",
+          "description": "Builds one script with many sets of values, or many scripts, in one call.",
+          "inputs": [
+            {"id": "project", "label": "Project", "type": "text", "required": true},
+            {"id": "sets", "label": "Sets of values", "type": "json"},
+            {"id": "scripts", "label": "Scripts", "type": "json"}
+          ],
+          "outputs": [
+            {"id": "results", "label": "One result per variant", "type": "json"},
+            {"id": "text", "label": "Summary", "type": "text"}
+          ]
+        },
+        {
+          "id": "bob.render",
+          "label": "Render a picture",
+          "group": "Bob",
+          "config_fields": [
+            {"id": "preview", "label": "Fast preview (400 px)", "type": "boolean"}
+          ],
+          "inputs": [
+            {"id": "project", "label": "Project", "type": "text", "required": true},
+            {"id": "width", "label": "Width", "type": "number"},
+            {"id": "height", "label": "Height", "type": "number"}
+          ],
+          "outputs": [
+            {"id": "image", "label": "Picture", "type": "image"},
+            {"id": "text", "label": "Summary", "type": "text"}
+          ]
+        },
+        {
+          "id": "bob.export",
+          "label": "Export model files",
+          "group": "Bob",
+          "config_fields": [
+            {"id": "format", "label": "Format", "type": "select", "options": ["glb", "stl", "obj", "3mf", "step", "usdz", "ply"]}
+          ],
+          "inputs": [
+            {"id": "project", "label": "Project", "type": "text", "required": true}
+          ],
+          "outputs": [
+            {"id": "file", "label": "File", "type": "file"},
+            {"id": "text", "label": "Summary", "type": "text"}
+          ]
+        },
+        {
+          "id": "bob.to_uefn",
+          "label": "Send a model to UEFN",
+          "group": "Bob",
+          "inputs": [
+            {"id": "project", "label": "Project", "type": "text", "required": true}
+          ],
+          "outputs": [
+            {"id": "assets", "label": "Assets", "type": "json"},
+            {"id": "text", "label": "Summary", "type": "text"}
+          ]
+        }
+      ],
+      "templates": [
+        {
+          "id": "bob-make-a-model",
+          "label": "Make a model",
+          "category": "Bob",
+          "description": "Describe what you want. An agent writes the Bob script, it is built and checked, and you get a picture.",
+          "graph": {
+            "nodes": [
+              {"id": "s", "type": "start.chat", "x": 0, "y": 0, "config": {}},
+              {"id": "a", "type": "pipeline.agent", "label": "Write the script", "x": 300, "y": 0, "config": {"prompt": "Write one Bob script for the request: real size in metres, one named part per material, bottom on z=0. Read the Bob skill first. Reply with the script only, no explanation and no code fence."}},
+              {"id": "b", "type": "bob.build", "x": 600, "y": 0, "config": {}},
+              {"id": "r", "type": "bob.render", "x": 900, "y": 0, "config": {"preview": true}},
+              {"id": "f", "type": "pipeline.finish", "x": 1200, "y": 0, "config": {}}
+            ],
+            "edges": [
+              {"source": "s", "target": "a", "kind": "main"},
+              {"source": "a", "target": "b", "kind": "main"},
+              {"source": "b", "target": "r", "kind": "main"},
+              {"source": "r", "target": "f", "kind": "main"},
+              {"source": "a", "target": "b", "kind": "data", "source_pin": "text", "target_pin": "script"},
+              {"source": "b", "target": "r", "kind": "data", "source_pin": "project", "target_pin": "project"}
+            ]
+          }
+        },
+        {
+          "id": "bob-20-variants",
+          "label": "20 variants",
+          "category": "Bob",
+          "description": "Describe a prop. An agent writes one script with its sizes and colours at the top, then Bob builds 20 variants at once.",
+          "graph": {
+            "nodes": [
+              {"id": "s", "type": "start.chat", "x": 0, "y": 0, "config": {}},
+              {"id": "a", "type": "pipeline.agent", "label": "Write script and sets", "x": 300, "y": 0, "config": {"prompt": "Write one Bob script for the request. Put the numbers and the material name that should vary at the top as plain assignments (w = 1.2). Build it once with bob_build, fix every error and warning, then reply with the project id only."}},
+              {"id": "v", "type": "input.text", "label": "Sets (JSON list of 20)", "x": 300, "y": 160, "config": {"value": "[\"w=0.8\", \"w=1.0\", \"w=1.2\", \"w=1.4\", \"w=1.6\"]"}},
+              {"id": "b", "type": "bob.batch", "x": 600, "y": 0, "config": {}},
+              {"id": "f", "type": "pipeline.finish", "x": 900, "y": 0, "config": {}}
+            ],
+            "edges": [
+              {"source": "s", "target": "a", "kind": "main"},
+              {"source": "a", "target": "b", "kind": "main"},
+              {"source": "b", "target": "f", "kind": "main"},
+              {"source": "a", "target": "b", "kind": "data", "source_pin": "text", "target_pin": "project"},
+              {"source": "v", "target": "b", "kind": "data", "source_pin": "text", "target_pin": "sets"}
+            ]
+          }
+        },
+        {
+          "id": "bob-model-to-uefn",
+          "label": "Model to UEFN",
+          "category": "Bob",
+          "description": "Name a Bob project. It is exported and imported into the island.",
+          "graph": {
+            "nodes": [
+              {"id": "s", "type": "start.chat", "x": 0, "y": 0, "config": {}},
+              {"id": "a", "type": "pipeline.agent", "label": "Which project", "x": 300, "y": 0, "config": {"prompt": "Find the Bob project the request means (bob_projects lists them). Reply with the project id only."}},
+              {"id": "u", "type": "bob.to_uefn", "x": 600, "y": 0, "config": {}},
+              {"id": "f", "type": "pipeline.finish", "x": 900, "y": 0, "config": {}}
+            ],
+            "edges": [
+              {"source": "s", "target": "a", "kind": "main"},
+              {"source": "a", "target": "u", "kind": "main"},
+              {"source": "u", "target": "f", "kind": "main"},
+              {"source": "a", "target": "u", "kind": "data", "source_pin": "text", "target_pin": "project"}
+            ]
+          }
+        }
+      ]
+    },
+    "walkthrough": {
+      "id": "bob",
+      "title": "Bob",
+      "auto_start": "first_enable",
+      "steps": [
+        {
+          "target": "header.button.studio",
+          "title": "Bob is on",
+          "body": "This button opens the Bob tab: your projects with their versions, who is building now, and every script with its numbers beside the model.",
+          "advance": "next"
+        },
+        {
+          "target": "chat.composer",
+          "title": "Watch in 3D",
+          "body": "When a ducky models with Bob, a Watch in 3D button floats above the chat box. It opens a fly-around view where every new part builds itself on screen, for the whole team in one scene.",
+          "advance": "next"
+        },
+        {
+          "target": "settings.tab.Bob",
+          "title": "Bob or Blender",
+          "body": "Choose here whether agents ask you once per job, or always use Bob, Blender or the best fit. The Watch in 3D button can be turned off here too.",
+          "advance": "next"
+        },
+        {
+          "target": "header.automations",
+          "title": "Workflows",
+          "body": "Make a model, 20 variants and Model to UEFN are ready in Workflows, built from Bob's nodes.",
+          "advance": "next"
+        }
+      ]
+    }
   },
   "backend": {"entry": "backend", "register": "register"}
 }

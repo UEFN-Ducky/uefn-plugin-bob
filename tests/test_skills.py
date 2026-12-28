@@ -65,6 +65,52 @@ def test_first_call_is_live_view() -> None:
     assert "same `item`" in skill
 
 
+TOOLS = {
+    "status", "spec", "build", "batch", "render", "inspect", "export", "to_uefn", "to_blender", "from_blender",
+    "projects", "project", "project_rename", "project_duplicate", "project_delete", "project_restore",
+}
+
+
+def _manifest() -> dict:
+    return json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+
+
+def test_manifest_settings_and_tools() -> None:
+    m = _manifest()
+    assert m["id"] == "bob" and m["data_sharing"] is True
+    sections = {p["id"]: p for s in m["contributes"]["settings.sections"] for p in s["properties"]}
+    assert sections["live_button"]["default"] is True and sections["live_auto_open"]["default"] is False
+    choice = sections["tool_choice"]
+    assert choice["default"] == "ask"
+    assert [o["value"] for o in choice["options"]] == ["ask", "bob", "blender", "best"]
+    tools = m["contributes"]["agent.tools"]
+    named = {f"bob_{t}" for t in TOOLS} | {"bob_live_view"}
+    assert set(tools["plan_tools"]) <= named and set(tools["destructive_tools"]) <= named
+    assert "bob_project_delete" in tools["destructive_tools"]
+    assert m["data_locks"] and m["data_local"]
+
+
+def test_manifest_workflows_use_declared_nodes() -> None:
+    auto = _manifest()["contributes"]["automations"]
+    declared = {n["id"] for n in auto["nodes"]}
+    assert declared == {"bob.build", "bob.batch", "bob.render", "bob.export", "bob.to_uefn"}
+    assert {t["label"] for t in auto["templates"]} == {"Make a model", "20 variants", "Model to UEFN"}
+    for template in auto["templates"]:
+        ids = {n["id"]: n["type"] for n in template["graph"]["nodes"]}
+        assert any(t.startswith("bob.") for t in ids.values()), template["label"]
+        assert {t for t in ids.values() if t.startswith("bob.")} <= declared
+        for e in template["graph"]["edges"]:
+            assert e["source"] in ids and e["target"] in ids, template["label"]
+
+
+def test_tour_and_icon() -> None:
+    tour = _manifest()["contributes"]["walkthrough"]
+    assert tour["auto_start"] == "first_enable" and len(tour["steps"]) >= 3
+    png = (ROOT / "assets" / "icon.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert int.from_bytes(png[16:20], "big") == 512 and int.from_bytes(png[20:24], "big") == 512
+
+
 def test_no_personal_paths() -> None:
     for path in _markdown_files():
         text = path.read_text(encoding="utf-8")
