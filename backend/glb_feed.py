@@ -114,7 +114,8 @@ def _local(node: dict[str, Any]) -> list[float]:
 
 
 def _tidy_numbers(values: list[float]) -> list[float]:
-    return [round(v, 6) + 0.0 for v in values]  # + 0.0: never -0
+    # 9 places: a script in mm has a matrix of thousandths. + 0.0: never -0.
+    return [round(v, 9) + 0.0 for v in values]
 
 
 # ---------------------------------------------------------------------------------- the shapes

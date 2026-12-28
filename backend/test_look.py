@@ -6,12 +6,10 @@ import base64
 import math
 import struct
 import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import look  # noqa: E402
+from backend import look
 
 sys.path.insert(0, str(look.FOLDER))
 import make  # noqa: E402
