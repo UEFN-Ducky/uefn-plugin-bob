@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
+import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -22,10 +25,9 @@ class FakeRun:
         self.script, self.agent, self.glbs, self.over = script, agent, [], False
         FakeRun.made.append(self)
 
-    def update(self, glb):
-        if self.over == "for good":
-            raise RuntimeError("over")
+    def update(self, glb, source=""):
         self.glbs.append(glb)
+        self.source = source
         return {"parts": ["mug"], "changed": ["mug"], "gone": []}
 
     def finish(self):
@@ -62,7 +64,7 @@ def api(tmp_path, monkeypatch):
     monkeypatch.setattr(glb_feed, "Run", FakeRun)
     monkeypatch.setattr(view, "calling_chat", lambda: "chat1")
     monkeypatch.setattr(view, "feed_base", lambda chat: tmp_path / "feed")
-    monkeypatch.setattr(view, "announce", lambda phase, *, chat, summary="", parts=None:
+    monkeypatch.setattr(view, "announce", lambda phase, *, chat, summary="", parts=None, item="", cancel=None:
                         fake.said.append((phase, chat, summary, parts or [])))
     projects.register(fake)
     tools.register(fake)
@@ -89,8 +91,10 @@ def test_edits_change_the_script_and_the_view_keeps_its_run(api):
     out = api.tools["bob_build"](project=pid, edits=[["size = 2", "size = 5"], ["0.2", "0.4"]])
     assert out["version"] == 2 and projects.get(pid)["script"] == "size = 5\nmug = cyl(size, 3) | shell(0.4)\n"
     assert len(FakeRun.made) == 1 and len(FakeRun.made[0].glbs) == 2
-    FakeRun.made[0].over = "for good"
-    assert api.tools["bob_build"](project=pid)["changed"] == ["mug"] and len(FakeRun.made) == 2
+    assert FakeRun.made[0].source == projects.get(pid)["script"]
+    # Another project and back: new runs, or the view would show both models in one place.
+    api.tools["bob_build"](project="Cup", script=MUG)
+    assert api.tools["bob_build"](project=pid)["version"] == 2 and len(FakeRun.made) == 3
 
 
 @pytest.mark.parametrize(("edits", "says"), [
@@ -145,6 +149,174 @@ def test_leaks_and_loose_pieces_are_told(api):
     api.bob.answer["parts"] = {"a": {**PART, "watertight": False, "components": 3, "open_at": [1, 2, 3]}}
     part = api.tools["bob_build"](project="Mug", script=MUG)["parts"][0]
     assert (part["watertight"], part["pieces"], part["open_at"]) == (False, 3, [1, 2, 3])
+
+
+def test_a_preview_goes_into_the_project_and_to_the_agent(api, monkeypatch, tmp_path):
+    pid = projects.save_script("Mug", MUG)["id"]
+    out = api.rpc["render"](project="Mug")
+    args, cwd, limit = api.bob.calls[-1]
+    assert args == ["eval", "--json", "--render", "out/render.png", "--frames", "1", "--preview", "main.pipe"]
+    assert limit == engine.RENDER_S and out["path"] == str(cwd / "out" / "render.png")
+    assert api.data.blobs == {f"pictures/{pid}.png": b"made by bob"} and projects.get(pid)["picture"]
+    assert not api.held
+    monkeypatch.setitem(sys.modules, "backend.plugin_api", SimpleNamespace(
+        save_capture_for_agents=lambda raw, prefix: {"ok": True, "path": "kept.png", "media_url": "u"}))
+    monkeypatch.setitem(sys.modules, "mcp.server.fastmcp", SimpleNamespace(Image=lambda data, format: (data, format)))
+    for name in ("mcp", "mcp.server"):
+        monkeypatch.setitem(sys.modules, name, SimpleNamespace())
+    text, image = api.tools["bob_render"](project="Mug")
+    assert json.loads(text)["path"] == "kept.png" and image == (b"made by bob", "png")
+
+
+def test_a_full_render_a_size_and_an_animation(api):
+    projects.save_script("Mug", MUG)
+    api.rpc["render"](project="Mug", preview=False, width=1600)
+    assert api.bob.calls[-1][0][5:] == ["1", "--size", "1600x1200", "main.pipe"]
+    before = dict(api.data.blobs)
+    out = api.tools["bob_render"](project="Mug", frames=24)
+    assert api.bob.calls[-1][0][2:6] == ["--render", "out/render.gif", "--frames", "24"]
+    assert out["chat_view"]["media"] == [out["path"]] and out["path"].endswith("render.gif") and api.data.blobs == before
+    for bad in ({"width": 5}, {"height": 9000}, {"frames": 999}, {"frames": -1}):
+        assert api.rpc["render"](project="Mug", **bad)["ok"] is False
+
+
+def test_a_locked_project_still_gives_the_picture(api):
+    projects.save_script("Mug", MUG)
+    api.data.locked = "Mug is locked by Ana."
+    out = api.rpc["render"](project="Mug")
+    assert out["ok"] and "locked by Ana" in out["note"]
+
+
+def test_a_render_that_takes_too_long(api):
+    pid = projects.save_script("Mug", MUG)["id"]
+    api.bob.result = engine.Result(1, "", "", 900, "time")
+    out = api.rpc["render"](project="Mug", preview=False)
+    assert out["ok"] is False and "stopped after 900 seconds" in out["error"]
+    assert not api.data.blobs and not projects.get(pid)["picture"] and not api.held
+
+
+@pytest.fixture
+def slow(api, monkeypatch):
+    """A Bob that works until ``go`` or a cancel, and what the activity list hears."""
+    api.go, api.rows = threading.Event(), []
+
+    def draw(args, cwd, cancel):
+        while not api.go.wait(0.01):
+            if cancel.is_set():
+                return engine.Result(1, "", "", 1, "cancel")
+        (cwd / "out" / "render.png").write_bytes(b"slow")
+        return engine.Result(0, json.dumps(api.bob.answer), "", 1)
+
+    api.bob.result = draw
+    monkeypatch.setattr(tools, "PANEL_WAIT_S", 0.05)
+    monkeypatch.setattr(tools, "ROW_AFTER_S", 0.0)
+    monkeypatch.setitem(sys.modules, "backend.plugin_api", SimpleNamespace(push_ui_event=api.rows.append))
+    projects.save_script("Mug", MUG)
+    yield api
+    api.go.set()
+
+
+def row(api, *phases):
+    """The newest row, once it is in one of ``phases``."""
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        if api.rows and api.rows[-1]["phase"] in phases:
+            return api.rows[-1]
+        time.sleep(0.01)
+    raise AssertionError(f"no row {phases}: {api.rows}")
+
+
+def test_a_long_render_goes_on_and_the_same_call_gets_it(slow):
+    out = slow.rpc["render"](project="Mug", preview=False, wait_s=0.05)
+    assert out["running"] and out["job_id"].startswith("plugin:bob:render-mug-") and slow.held
+    assert "still runs" in slow.rpc["render"](project="Mug", width=64, wait_s=0.05)["error"]
+    assert slow.rpc["render"](project="Mug", preview=False, wait_s=0.05)["running"] and len(slow.bob.calls) == 1
+    assert row(slow, "working")["cancelable"]
+    slow.go.set()
+    last = row(slow, "done", "error")
+    assert (last["type"], last["id"], last["phase"], last["cancelable"]) == ("background_job", out["job_id"], "done", False)
+    assert slow.rpc["render"](project="Mug", preview=False)["path"] and len(slow.bob.calls) == 1
+    assert not slow.held and not tools._jobs
+
+
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_cancel_ends_a_render(slow, elsewhere):
+    job = slow.rpc["render"](project="Mug", preview=False, wait_s=0.05)["job_id"]
+    row(slow, "working")
+    if elsewhere:  # the row's Cancel reaches another process than the agent's
+        kept = dict(tools._jobs)
+        tools._jobs.clear()
+        assert slow.rpc["cancel_job"](job_id=job) == {"ok": True}
+        tools._jobs.update(kept)
+    else:
+        assert slow.rpc["cancel_job"](job_id=job) == {"ok": True}
+    row(slow, "error")
+    out = slow.rpc["render"](project="Mug", preview=False)
+    assert out["ok"] is False and out["error"] == "Cancelled." and not slow.data.blobs
+    assert not list(Path(slow.local_dir("jobs")).iterdir())
+    for bad in ("plugin:other:x", "plugin:bob:../../x", ""):
+        assert slow.rpc["cancel_job"](job_id=bad)["ok"] is False
+
+
+def test_unload_cancels(slow):
+    slow.rpc["render"](project="Mug", preview=False, wait_s=0.05)
+    row(slow, "working")
+    tools.unload()
+    assert row(slow, "error")["detail"] == "Cancelled."
+
+
+def test_20_variants_in_one_run(api):
+    pid = projects.save_script("Mug", MUG)["id"]
+    lines = [{"script": "x", "set": "x", "ok": True, "parts": {"mug": PART}} for _ in range(19)]
+    lines.append({"script": "x", "ok": False, "error": "line 2 col 3: too thin"})
+    api.bob.result = engine.Result(1, "\n".join(json.dumps(row) for row in lines), "", 1)
+    out = api.tools["bob_batch"](project="Mug", sets=[{"size": 1 + i / 10} for i in range(20)])
+    assert (out["ok"], out["good"], out["failed"], len(api.bob.calls)) == (True, 19, 1, 1)
+    args, cwd, _ = api.bob.calls[0]
+    assert args[:9] == ["eval", "--json", "--scene", "--out-dir", "out/batch", "--ext", "glb", "--variant", "size=1.0"]
+    assert args.count("--variant") == 20 and args[-1] == "out/batch/mug.pipe"
+    assert (cwd / args[-1]).read_text() == MUG
+    assert out["models"][3]["set"] == "size=1.3" and out["models"][3]["file"] == str(cwd / "out/batch/mug_3.glb")
+    assert out["models"][19]["error"] == {"line": 2, "column": 3, "text": "too thin"}
+    assert len(projects.get(pid)["versions"]) == 1
+
+
+def test_batch_of_scripts_and_what_it_refuses(api):
+    projects.save_script("Mug", MUG)
+    api.bob.result = engine.Result(1, json.dumps({"ok": True, "parts": {}}), "", 100, "time")
+    out = api.tools["bob_batch"](project="Mug", scripts=[{"name": "../Round_1", "script": "a = box(1)"},
+                                                        {"name": "round 1", "script": "a = box(2)"}, "a = box(3)"])
+    assert api.bob.calls[-1][0][-3:] == ["out/batch/round-1.pipe", "out/batch/round-1--2.pipe", "out/batch/script-3.pipe"]
+    assert out["ok"] and out["failed"] == 2 and "stopped after 100 seconds" in out["error"]
+    ran = len(api.bob.calls)
+    for bad in ({}, {"sets": [{"size": i} for i in range(41)]}, {"sets": [{"a b": 1}]}, {"sets": [{"a": None}]},
+                {"sets": [3]}, {"scripts": [{"name": "x"}]}):
+        assert api.tools["bob_batch"](project="Mug", **bad)["ok"] is False
+    assert len(api.bob.calls) == ran
+
+
+def test_values_of_a_set_as_bob_writes_them():
+    assert tools._set({"w": 2, "on": True, "look": 'a "b";c', "at": [1, 2.5], "way": [[0, 0], [1, 1]]}) == \
+        "w=2;on=true;look='a \"b\";c';at=(1,2.5);way=[(0,0),(1,1)]"
+
+
+def test_setup_downloads_once_and_tells_why_not(api, monkeypatch):
+    assert api.rpc["setup"]() == {"ok": True, "ready": True, "version": "1.3.3"}
+    now = {"ready": False, "version": "1.3.3", "supported": True, "detail": ""}
+    monkeypatch.setattr(engine, "status", lambda: now)
+    asked = []
+
+    def ensure(progress, cancel):
+        progress("Downloading Bob", 40.0)
+        asked.append(cancel)
+        if len(asked) == 1:
+            raise RuntimeError("no network")
+
+    monkeypatch.setattr(engine, "ensure", ensure)
+    assert api.rpc["setup"]() == {"ok": False, "error": "no network"}
+    assert api.rpc["setup"]()["ready"] and len(asked) == 2
+    now.update(supported=False, detail="Bob isn't available for Linux on ARM")
+    assert api.rpc["setup"]() == {"ok": False, "error": "Bob isn't available for Linux on ARM"}
 
 
 def test_values_are_the_top_level_numbers(api):
