@@ -1,0 +1,8 @@
+__pycache__/
+deploy/
+node_modules/
+scripts/engine/target/
+.pytest_cache/
+
+# Build output — never commit
+*.pyc

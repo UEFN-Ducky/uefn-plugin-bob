@@ -1,0 +1,28 @@
+{
+  "id": "bob",
+  "kind": "plugin",
+  "version": "0.1.0",
+  "label": "Bob",
+  "description": "Agents build 3D models from short scripts with Bob, in milliseconds. Watch the whole team build live in 3D, keep projects with versions, render pictures and send models to UEFN.",
+  "min_app_version": "1.2.357",
+  "default_enabled": false,
+  "data_sharing": true,
+  "secret_keys": [],
+  "contributes": {
+    "agent.tools": {
+      "category": "bob",
+      "intent_pattern": "\\b(bob|3d\\s*model|mesh|glb|stl|render|cad)\\b",
+      "plan_tools": ["bob_status", "bob_spec", "bob_inspect"]
+    },
+    "ui.panels": [
+      {"id": "studio", "title": "Bob", "icon": "assets/icon.png", "entry": "ui/index.html"}
+    ],
+    "header.buttons": [
+      {"id": "studio", "title": "Bob", "icon": "assets/icon.png", "action": "panel:studio", "order": 56}
+    ],
+    "shell.boot": [
+      {"entry": "ui/boot.js"}
+    ]
+  },
+  "backend": {"entry": "backend", "register": "register"}
+}
